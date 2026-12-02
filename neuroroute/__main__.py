@@ -6,11 +6,11 @@ then the README cost plan and the request_logs summary.
 
 from __future__ import annotations
 
-from .config import Settings
-from .cost import planned_monthly_cost, planned_simple_system_cost
+from .core.config import Settings
+from .core.schemas import ChatRequest, User
 from .factory import build_offline
-from .sample_data import EVENT_FAQS
-from .schemas import ChatRequest, User
+from .ops.cost import planned_monthly_cost, planned_simple_system_cost
+from .ops.sample_data import EVENT_FAQS
 
 ASHA = User("u1", "member", authenticated=True)
 VISITOR = User(None)

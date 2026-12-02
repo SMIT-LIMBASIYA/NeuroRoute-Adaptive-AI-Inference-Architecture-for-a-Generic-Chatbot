@@ -264,22 +264,23 @@ cp .env.example .env && docker compose up -d                    # Redis + Qdrant
 
 | README part | Code |
 |---|---|
-| Input / output guardrail | `neuroroute/guardrails.py` |
-| JEV decision engine (rules first, Haiku when unsure) | `neuroroute/jev.py` |
-| Redis semantic cache (T1 / T2, per-category TTL, invalidation) | `neuroroute/cache.py` |
-| SQL tool (parameterized, user-scoped templates; no-LLM answers) | `neuroroute/sql_tool.py` |
-| RAG (Qdrant, category and visibility filters) | `neuroroute/retrieval.py` |
-| Agentic flow (SQL + retrieval) | `neuroroute/agentic.py` |
-| Tier selector and escalation | `neuroroute/tiers.py` |
-| Confidence check and verifier | `neuroroute/confidence.py` |
-| Model clients (Haiku 5.5, Grok 4.3 / 4.7, Gemini 3.8 Flash, offline mocks) | `neuroroute/llm.py` |
-| Cache-friendly prompt layout | `neuroroute/prompts.py` |
+| Core config, schemas, text & embeddings | `neuroroute/core/` |
+| Step 1 — Input / output guardrail | `neuroroute/steps/step1_guardrails/guardrails.py` |
+| Step 2 — JEV decision engine (rules first, Haiku when unsure) | `neuroroute/steps/step2_routing/jev.py` |
+| Step 3a — Redis semantic cache (T1 / T2, per-category TTL, invalidation) | `neuroroute/steps/step3_context/cache.py` |
+| Step 3b — SQL tool (parameterized, user-scoped templates; no-LLM answers) | `neuroroute/steps/step3_context/sql_tool.py` |
+| Step 3c — RAG (Qdrant, category and visibility filters) | `neuroroute/steps/step3_context/retrieval.py` |
+| Step 3d — Agentic flow (SQL + retrieval) | `neuroroute/steps/step3_context/agentic.py` |
+| Step 4a — Tier selector and escalation | `neuroroute/steps/step4_inference/tiers.py` |
+| Step 4b — Model clients (Haiku 5.5, Grok 4.3 / 4.7, Gemini 3.8 Flash, offline mocks) | `neuroroute/steps/step4_inference/llm.py` |
+| Step 4c — Cache-friendly prompt layout | `neuroroute/steps/step4_inference/prompts.py` |
+| Step 5 — Confidence check and verifier | `neuroroute/steps/step5_verification/confidence.py` |
+| Step 6 — `request_logs` | `neuroroute/steps/step6_logging/logging_store.py`, `sql/schema.sql` |
 | Orchestration (the flowchart) | `neuroroute/pipeline.py` |
-| `request_logs` | `neuroroute/logging_store.py`, `sql/schema.sql` |
-| Adaptive tuning | `neuroroute/tuning.py` |
-| Spike handling (cache pre-load, load shedding, rate limits) | `neuroroute/spike.py`, `NeuroRoute.preload_cache` |
-| Cost formula (section 6) | `neuroroute/cost.py` (reproduces every figure in section 6) |
-| Evaluation plan (section 8) | `neuroroute/evaluation.py` |
+| Adaptive tuning | `neuroroute/ops/tuning.py` |
+| Spike handling (cache pre-load, load shedding, rate limits) | `neuroroute/ops/spike.py`, `NeuroRoute.preload_cache` |
+| Cost formula (section 6) | `neuroroute/ops/cost.py` (reproduces every figure in section 6) |
+| Evaluation plan (section 8) | `neuroroute/ops/evaluation.py` |
 
 API endpoints: `POST /chat`, `POST /feedback`, and admin endpoints (`X-Admin-Token` header) `GET /stats`, `POST /admin/documents`, `POST /admin/cache/preload`, `POST /admin/cache/invalidate/{category}`, `POST /admin/load-shedding/{true|false}`, `POST /admin/tune`. The `X-User-Id` header stands in for real authentication: set it in your gateway after verifying the login, never from the client.
 
