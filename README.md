@@ -248,3 +248,41 @@ Build about 200 test queries (easy, moderate, high-risk, personal-data, mixed-la
 - Gemini: https://ai.google.dev/gemini-api/docs/pricing
 - OpenAI: https://developers.openai.com/api/docs/pricing
 - Redis and Qdrant cost references: https://www.activepieces.com/blog/redis-cloud-pricing-plans-compared-2026-guide and https://www.costbench.com/software/vector-databases/qdrant/hidden-costs/
+
+---
+
+## 10. Running the code
+
+The `neuroroute/` package implements the flow in section 4. The core and the offline demo use only the Python standard library; real services are optional extras.
+
+```bash
+python -m neuroroute            # offline demo: easy, medium, hard, personal, mixed and blocked queries
+python -m unittest              # 23 offline tests (also runs under pytest)
+pip install ".[api]" && uvicorn neuroroute.api:app --reload    # HTTP API, offline mode by default
+cp .env.example .env && docker compose up -d                    # Redis + Qdrant + PostgreSQL + API, live models
+```
+
+| README part | Code |
+|---|---|
+| Input / output guardrail | `neuroroute/guardrails.py` |
+| JEV decision engine (rules first, Haiku when unsure) | `neuroroute/jev.py` |
+| Redis semantic cache (T1 / T2, per-category TTL, invalidation) | `neuroroute/cache.py` |
+| SQL tool (parameterized, user-scoped templates; no-LLM answers) | `neuroroute/sql_tool.py` |
+| RAG (Qdrant, category and visibility filters) | `neuroroute/retrieval.py` |
+| Agentic flow (SQL + retrieval) | `neuroroute/agentic.py` |
+| Tier selector and escalation | `neuroroute/tiers.py` |
+| Confidence check and verifier | `neuroroute/confidence.py` |
+| Model clients (Haiku 5.5, Grok 4.3 / 4.7, Gemini 3.8 Flash, offline mocks) | `neuroroute/llm.py` |
+| Cache-friendly prompt layout | `neuroroute/prompts.py` |
+| Orchestration (the flowchart) | `neuroroute/pipeline.py` |
+| `request_logs` | `neuroroute/logging_store.py`, `sql/schema.sql` |
+| Adaptive tuning | `neuroroute/tuning.py` |
+| Spike handling (cache pre-load, load shedding, rate limits) | `neuroroute/spike.py`, `NeuroRoute.preload_cache` |
+| Cost formula (section 6) | `neuroroute/cost.py` (reproduces every figure in section 6) |
+| Evaluation plan (section 8) | `neuroroute/evaluation.py` |
+
+API endpoints: `POST /chat`, `POST /feedback`, and admin endpoints (`X-Admin-Token` header) `GET /stats`, `POST /admin/documents`, `POST /admin/cache/preload`, `POST /admin/cache/invalidate/{category}`, `POST /admin/load-shedding/{true|false}`, `POST /admin/tune`. The `X-User-Id` header stands in for real authentication: set it in your gateway after verifying the login, never from the client.
+
+Notes:
+- Offline mode uses a hashing embedder and extractive mock models, so its confidence scores and answers show the routing, not real quality. Run section 8 with real models before trusting the thresholds.
+- Load shedding here *lowers* the cache thresholds by `load_shedding_cache_delta`, so more spike traffic is answered from cache. Section 4 says "raise"; change the sign in `Settings.effective_cache_thresholds` if that was intended.
