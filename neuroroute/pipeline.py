@@ -9,21 +9,29 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-from .agentic import AgenticFlow
-from .cache import SemanticCache
-from .config import Settings
-from .confidence import ConfidenceScorer
-from .embeddings import Embedder
-from .guardrails import LOGIN_REQUIRED_MESSAGE, REFUSAL_MESSAGE, InputGuardrail, OutputGuardrail, context_from_chunks
-from .jev import JEVDecisionEngine
-from .llm import LLMClient
-from .logging_store import RequestLog, RequestLogStore
-from .prompts import STATIC_SYSTEM_PROMPT, build_user_message
-from .retrieval import Document, Retriever
-from .schemas import ChatRequest, ChatResponse, Chunk, Decision, Route, SQLResult
-from .spike import FAQ, RateLimiter
-from .sql_tool import SQLTool
-from .tiers import TierSelector
+from .core.config import Settings
+from .core.embeddings import Embedder
+from .core.schemas import ChatRequest, ChatResponse, Chunk, Decision, Route, SQLResult
+from .ops.spike import FAQ, RateLimiter
+from .steps.step1_guardrails.decisions import DecisionClient
+from .steps.step1_guardrails.guardrails import (
+    GENERIC_GREETING_MESSAGE,
+    LOGIN_REQUIRED_MESSAGE,
+    REFUSAL_MESSAGE,
+    InputGuardrail,
+    OutputGuardrail,
+    context_from_chunks,
+)
+from .steps.step2_routing.jev import JEVDecisionEngine
+from .steps.step3_context.agentic import AgenticFlow
+from .steps.step3_context.cache import SemanticCache
+from .steps.step3_context.retrieval import Document, Retriever
+from .steps.step3_context.sql_tool import SQLTool
+from .steps.step4_inference.llm import LLMClient
+from .steps.step4_inference.prompts import STATIC_SYSTEM_PROMPT, build_user_message
+from .steps.step4_inference.tiers import TierSelector
+from .steps.step5_verification.confidence import ConfidenceScorer
+from .steps.step6_logging.logging_store import RequestLog, RequestLogStore
 
 RATE_LIMITED_MESSAGE = "You're sending messages very quickly. Please wait a minute and try again."
 
@@ -44,6 +52,7 @@ class NeuroRoute:
     def __init__(self, settings: Settings, *, embedder: Embedder, cache: SemanticCache, retriever: Retriever,
                  sql_tool: SQLTool, tier_llms: dict[str, LLMClient], log_store: RequestLogStore,
                  router_llm: LLMClient | None = None, verifier_llm: LLMClient | None = None,
+                 decision_client: DecisionClient | None = None,
                  system_prompt: str = STATIC_SYSTEM_PROMPT) -> None:
         self.settings = settings
         self.embedder = embedder
@@ -53,8 +62,8 @@ class NeuroRoute:
         self.tier_llms = tier_llms
         self.log_store = log_store
         self.system_prompt = system_prompt
-        self.input_guard = InputGuardrail()
-        self.output_guard = OutputGuardrail(settings.thresholds.min_groundedness)
+        self.input_guard = InputGuardrail(decision_client=decision_client)
+        self.output_guard = OutputGuardrail(settings.thresholds.min_groundedness, decision_client=decision_client)
         self.jev = JEVDecisionEngine(settings, sql_tool, router_llm)
         self.selector = TierSelector(settings)
         self.scorer = ConfidenceScorer(verifier_llm)
@@ -89,11 +98,15 @@ class NeuroRoute:
             return finish(ChatResponse(request.request_id, RATE_LIMITED_MESSAGE, Route.BLOCKED, "general",
                                        blocked=True, reasons=["rate_limited"]))
         guard = self.input_guard.check(request)
+        log.cost_usd += guard.decision_cost_usd
         if not guard.passed:
             log.block_reason = guard.reason
             return finish(ChatResponse(request.request_id, REFUSAL_MESSAGE, Route.BLOCKED, "general",
                                        blocked=True, reasons=[f"input_guardrail:{guard.reason}"]))
         query = guard.sanitized_text or request.query
+        if guard.is_greeting:
+            return finish(ChatResponse(request.request_id, GENERIC_GREETING_MESSAGE, Route.CACHE, "general",
+                                       confidence=1.0, reasons=["input_guardrail:generic_greeting"]))
 
         # 2. JEV decision.
         decision = self.jev.decide(query)
@@ -129,7 +142,8 @@ class NeuroRoute:
                 log.cache_similarity = round(hit.similarity, 4)
                 if hit.similarity >= t2:
                     # Cached answers were already grounded when written; re-check only for unsafe content.
-                    out = self.output_guard.check(hit.entry.answer, hit.entry.answer)
+                    out = self.output_guard.check(hit.entry.answer, hit.entry.answer, question=query)
+                    log.cost_usd += out.decision_cost_usd
                     if out.passed:
                         return finish(ChatResponse(request.request_id, hit.entry.answer, Route.CACHE,
                                                    decision.category, cache_hit=True,
@@ -143,10 +157,11 @@ class NeuroRoute:
             ctx = PreparedContext(context_from_chunks(chunks), chunks, [], hint)
 
         # 4. Tier selection, generation, confidence and escalation.
-        response = self._generate(request, query, decision, ctx, log)
+        response, out_allow_cache = self._generate(request, query, decision, ctx, log)
 
-        # 5. Cache write: public, confident, passed every check.
+        # 5. Cache write: public, confident, passed every check (strictly never cache personal info).
         if (response.route == Route.RAG and not response.fallback and not decision.is_personal
+                and guard.allow_cache and out_allow_cache and not guard.has_personal_info
                 and response.confidence is not None
                 and response.confidence >= self.settings.thresholds.confidence_cache_write
                 and query_vector is not None):
@@ -164,7 +179,7 @@ class NeuroRoute:
         return chunks
 
     def _generate(self, request: ChatRequest, query: str, decision: Decision, ctx: PreparedContext,
-                  log: RequestLog) -> ChatResponse:
+                  log: RequestLog) -> tuple[ChatResponse, bool]:
         th = self.settings.thresholds
         tier: str | None = self.selector.select(decision)
         tried: list[str] = []
@@ -194,21 +209,28 @@ class NeuroRoute:
                 reasons.append(f"{tier}:low_confidence({report.score:.2f})")
                 tier = self.selector.escalate(tried)
                 continue
-            out = self.output_guard.check(result.text, ctx.context, ctx.personal_text)
+            out = self.output_guard.check(result.text, ctx.context, ctx.personal_text, question=query)
+            log.cost_usd += out.decision_cost_usd
             if not out.passed:
                 reasons.append(f"{tier}:output_guardrail({out.reason})")
                 tier = self.selector.escalate(tried)
                 continue
-            return ChatResponse(request.request_id, result.text, decision.route, decision.category, tier=tier,
-                                tier_path=tried, confidence=report.score, escalations=len(tried) - 1,
-                                sources=sorted({c.source or c.id for c in ctx.chunks}), reasons=reasons)
+            return (
+                ChatResponse(request.request_id, result.text, decision.route, decision.category, tier=tier,
+                             tier_path=tried, confidence=report.score, escalations=len(tried) - 1,
+                             sources=sorted({c.source or c.id for c in ctx.chunks}), reasons=reasons),
+                out.allow_cache,
+            )
 
         # Safe fallback once escalations are exhausted.
         fallback = (f"I'm not confident I can answer that correctly. Please contact {self.settings.support_contact} "
                     "and they will help you.")
-        return ChatResponse(request.request_id, fallback, decision.route, decision.category,
-                            tier=tried[-1] if tried else None, tier_path=tried, confidence=best_conf,
-                            escalations=max(0, len(tried) - 1), fallback=True, reasons=reasons + ["fallback"])
+        return (
+            ChatResponse(request.request_id, fallback, decision.route, decision.category,
+                         tier=tried[-1] if tried else None, tier_path=tried, confidence=best_conf,
+                         escalations=max(0, len(tried) - 1), fallback=True, reasons=reasons + ["fallback"]),
+            False,
+        )
 
     # --- admin operations --------------------------------------------------------------------
     def ingest_documents(self, documents: list[Document]) -> dict[str, int]:

@@ -16,16 +16,18 @@ from __future__ import annotations
 
 import os
 import sqlite3
+from dataclasses import replace
 
-from .cache import InMemorySemanticCache, RedisSemanticCache
-from .config import Settings
-from .embeddings import HashingEmbedder, SentenceTransformerEmbedder
-from .llm import MockLLM, build_llm, mock_router_responder, mock_verifier_responder
-from .logging_store import RequestLogStore
+from .core.config import Settings
+from .core.embeddings import HashingEmbedder, SentenceTransformerEmbedder
+from .ops.sample_data import KNOWLEDGE_BASE, create_demo_database
 from .pipeline import NeuroRoute
-from .retrieval import InMemoryVectorStore, QdrantRetriever
-from .sample_data import KNOWLEDGE_BASE, create_demo_database
-from .sql_tool import SQLTool
+from .steps.step1_guardrails.decisions import GatewayDecisionClient
+from .steps.step3_context.cache import InMemorySemanticCache, RedisSemanticCache
+from .steps.step3_context.retrieval import InMemoryVectorStore, QdrantRetriever
+from .steps.step3_context.sql_tool import SQLTool
+from .steps.step4_inference.llm import MockLLM, build_llm, mock_router_responder, mock_verifier_responder
+from .steps.step6_logging.logging_store import RequestLogStore
 
 MOCK_STRENGTH = {"M1": 1, "M2": 2, "M3": 4}
 
@@ -68,11 +70,12 @@ def build_from_env(settings: Settings | None = None) -> NeuroRoute:
         RedisSemanticCache(os.getenv("REDIS_URL", "redis://localhost:6379/0"))
 
     if os.getenv("NEUROROUTE_VECTOR") == "memory":
-        retriever = InMemoryVectorStore(embedder)
+        retriever = InMemoryVectorStore(embedder, settings.chunk_size, settings.chunk_overlap)
         retriever.upsert(KNOWLEDGE_BASE)
     else:
         retriever = QdrantRetriever(embedder, os.getenv("QDRANT_URL", "http://localhost:6333"),
-                                    api_key=os.getenv("QDRANT_API_KEY"))
+                                    api_key=os.getenv("QDRANT_API_KEY"),
+                                    chunk_size=settings.chunk_size, chunk_overlap=settings.chunk_overlap)
 
     if os.getenv("NEUROROUTE_DB") == "sqlite":
         db = create_demo_database()
@@ -87,12 +90,30 @@ def build_from_env(settings: Settings | None = None) -> NeuroRoute:
         sql_tool = SQLTool(replica, paramstyle="format")
         log_store = RequestLogStore(primary, paramstyle="format", create_table=False)
 
-    if os.getenv("NEUROROUTE_LLM") == "mock":
+    llm_mode = os.getenv("NEUROROUTE_LLM", "real")
+    if llm_mode == "mock":
         tiers, router, verifier = build_mock_llms(settings)
+    elif llm_mode == "openrouter":
+        or_router_id = os.getenv("NEUROROUTE_ROUTER_MODEL_ID", settings.tier_models["M1"].model_id)
+        or_verifier_id = os.getenv("NEUROROUTE_VERIFIER_MODEL_ID", settings.tier_models["M1"].model_id)
+        tiers = {t: build_llm(replace(spec, provider="openrouter")) for t, spec in settings.tier_models.items()}
+        router = build_llm(replace(settings.router_model, provider="openrouter", model_id=or_router_id))
+        verifier = build_llm(replace(settings.verifier_model, provider="openrouter", model_id=or_verifier_id))
+    elif llm_mode == "gemini":
+        g_router_id = os.getenv("NEUROROUTE_ROUTER_MODEL_ID", settings.tier_models["M1"].model_id)
+        g_verifier_id = os.getenv("NEUROROUTE_VERIFIER_MODEL_ID", settings.tier_models["M1"].model_id)
+        tiers = {t: build_llm(replace(spec, provider="google")) for t, spec in settings.tier_models.items()}
+        router = build_llm(replace(settings.router_model, provider="google", model_id=g_router_id))
+        verifier = build_llm(replace(settings.verifier_model, provider="google", model_id=g_verifier_id))
     else:
         tiers = {t: build_llm(spec) for t, spec in settings.tier_models.items()}
         router = build_llm(settings.router_model, effort="low")
         verifier = build_llm(settings.verifier_model, effort="low")
 
+    decision_client = None
+    if os.getenv("AI_GATEWAY_API_KEY") and os.getenv("NEUROROUTE_DECISION_GATEWAY", "1").lower() not in ("0", "false"):
+        decision_client = GatewayDecisionClient(model=os.getenv("NEUROROUTE_DECISION_MODEL", "typesafe-ai/jev"))
+
     return NeuroRoute(settings, embedder=embedder, cache=cache, retriever=retriever, sql_tool=sql_tool,
-                      tier_llms=tiers, log_store=log_store, router_llm=router, verifier_llm=verifier)
+                      tier_llms=tiers, log_store=log_store, router_llm=router, verifier_llm=verifier,
+                      decision_client=decision_client)

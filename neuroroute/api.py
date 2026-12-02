@@ -9,20 +9,25 @@ from __future__ import annotations
 
 import os
 from dataclasses import asdict
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
+from .core.schemas import ChatRequest, User
 from .factory import build_from_env
-from .retrieval import Document
-from .schemas import ChatRequest, User
-from .spike import FAQ
-from .tuning import AdaptiveTuner
+from .ops.spike import FAQ
+from .ops.tuning import AdaptiveTuner
+from .steps.step3_context.retrieval import Document
 
 app = FastAPI(title="NeuroRoute", version="0.1.0")
 pipeline = build_from_env()
 tuner = AdaptiveTuner(pipeline.settings, pipeline.log_store)
 ADMIN_TOKEN = os.getenv("NEUROROUTE_ADMIN_TOKEN")
+DEFAULT_USER_ID = os.getenv("NEUROROUTE_DEFAULT_USER_ID", "u1")
+DEFAULT_USER_ROLE = os.getenv("NEUROROUTE_DEFAULT_USER_ROLE", "member")
+FRONTEND_HTML = Path(__file__).with_name("frontend").joinpath("index.html")
 
 
 class ChatIn(BaseModel):
@@ -52,9 +57,11 @@ class FAQIn(BaseModel):
 
 def current_user(x_user_id: str | None = Header(default=None),
                  x_user_role: str | None = Header(default=None)) -> User:
-    if x_user_id:
-        return User(x_user_id, x_user_role or "member", authenticated=True)
-    return User(None, "public", authenticated=False)
+    if x_user_id == "anonymous":
+        return User(None, "public", authenticated=False)
+    user_id = x_user_id or DEFAULT_USER_ID
+    role = x_user_role or DEFAULT_USER_ROLE
+    return User(user_id, role, authenticated=True)
 
 
 def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
@@ -62,9 +69,17 @@ def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
         raise HTTPException(status_code=403, detail="admin token required")
 
 
+@app.get("/", response_class=HTMLResponse)
+def index() -> HTMLResponse:
+    return HTMLResponse(FRONTEND_HTML.read_text(encoding="utf-8"))
+
+
 @app.post("/chat")
 def chat(body: ChatIn, user: User = Depends(current_user)) -> dict:
-    resp = pipeline.handle(ChatRequest(body.query, user, body.session_id))
+    try:
+        resp = pipeline.handle(ChatRequest(body.query, user, body.session_id))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"{type(exc).__name__}: {exc}") from exc
     data = asdict(resp)
     data["route"] = resp.route.value
     return data

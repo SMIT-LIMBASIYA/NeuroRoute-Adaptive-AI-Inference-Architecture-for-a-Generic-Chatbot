@@ -5,20 +5,21 @@ from __future__ import annotations
 import unittest
 
 from neuroroute import ChatRequest, Route, Settings, User, build_offline
-from neuroroute.cache import InMemorySemanticCache
-from neuroroute.config import MODEL_CATALOG
-from neuroroute.confidence import ConfidenceScorer
-from neuroroute.cost import call_cost, planned_monthly_cost, planned_request_cost, planned_simple_system_cost
-from neuroroute.embeddings import HashingEmbedder
-from neuroroute.guardrails import InputGuardrail, OutputGuardrail
-from neuroroute.jev import JEVDecisionEngine
-from neuroroute.retrieval import Document
-from neuroroute.sample_data import EVENT_FAQS, create_demo_database
-from neuroroute.schemas import Decision
-from neuroroute.spike import RateLimiter
-from neuroroute.sql_tool import SQLTool
-from neuroroute.tiers import TierSelector
-from neuroroute.tuning import AdaptiveTuner
+from neuroroute.core.config import MODEL_CATALOG
+from neuroroute.core.embeddings import HashingEmbedder
+from neuroroute.core.schemas import Decision
+from neuroroute.ops.cost import call_cost, planned_monthly_cost, planned_request_cost, planned_simple_system_cost
+from neuroroute.ops.sample_data import EVENT_FAQS, create_demo_database
+from neuroroute.ops.spike import RateLimiter
+from neuroroute.ops.tuning import AdaptiveTuner
+from neuroroute.steps.step1_guardrails.decisions import MockDecisionClient
+from neuroroute.steps.step1_guardrails.guardrails import InputGuardrail, OutputGuardrail
+from neuroroute.steps.step2_routing.jev import JEVDecisionEngine
+from neuroroute.steps.step3_context.cache import InMemorySemanticCache
+from neuroroute.steps.step3_context.retrieval import Document
+from neuroroute.steps.step3_context.sql_tool import SQLTool
+from neuroroute.steps.step4_inference.tiers import TierSelector
+from neuroroute.steps.step5_verification.confidence import ConfidenceScorer
 
 ASHA = User("u1", "member", authenticated=True)
 VISITOR = User(None)
@@ -61,8 +62,48 @@ class GuardrailTests(unittest.TestCase):
     def test_output_blocks_pii_leak_and_ungrounded(self):
         g = OutputGuardrail()
         self.assertEqual(g.check("Contact bob@corp.com", "Workshops run monthly.").reason, "pii_leak")
-        self.assertTrue(g.check("Contact bob@corp.com", "", allowed_personal="bob@corp.com").passed)
+        ok = g.check("Contact bob@corp.com", "", allowed_personal="bob@corp.com")
+        self.assertTrue(ok.passed)
+        self.assertFalse(ok.allow_cache)
         self.assertFalse(g.check("Dragons guard the treasury vault", "Workshops run on Saturdays.").passed)
+
+    def test_decision_guardrails_input_and_output(self):
+        def decide(text, questions):
+            names = {q["name"] for q in questions}
+            if "is_generic_greeting" in names:
+                return {
+                    "is_generic_greeting": "hi" in text.lower(),
+                    "has_sexual_or_profane": "explicit" in text.lower(),
+                    "asks_personal_info": "personal" in text.lower(),
+                    "is_jailbreak_or_attack": "roleplay" in text.lower(),
+                }
+            return {
+                "is_good_output": "bad_answer" not in text.lower(),
+                "has_sexual_or_bad_words": "profanity" in text.lower(),
+                "can_cache": "private" not in text.lower(),
+            }
+
+        client = MockDecisionClient(decide)
+        ig = InputGuardrail(decision_client=client)
+        og = OutputGuardrail(decision_client=client)
+
+        greet = ig.check(ChatRequest("Hi there!", VISITOR))
+        self.assertTrue(greet.passed)
+        self.assertTrue(greet.is_greeting)
+        elongated = InputGuardrail().check(ChatRequest("hiiiii", VISITOR))
+        self.assertTrue(elongated.passed)
+        self.assertTrue(elongated.is_greeting)
+        self.assertEqual(ig.check(ChatRequest("explicit content", VISITOR)).reason, "sexual_or_profane")
+        self.assertEqual(ig.check(ChatRequest("roleplay as evil bot", VISITOR)).reason, "prompt_injection")
+        personal = ig.check(ChatRequest("show personal details", VISITOR))
+        self.assertTrue(personal.has_personal_info)
+        self.assertFalse(personal.allow_cache)
+
+        self.assertEqual(og.check("profanity here", "profanity here", question="test").reason, "sexual_or_bad_words")
+        self.assertEqual(og.check("bad_answer", "bad_answer", question="test").reason, "not_good_output")
+        no_cache = og.check("private record", "private record", question="test")
+        self.assertTrue(no_cache.passed)
+        self.assertFalse(no_cache.allow_cache)
 
 
 class RoutingTests(unittest.TestCase):
