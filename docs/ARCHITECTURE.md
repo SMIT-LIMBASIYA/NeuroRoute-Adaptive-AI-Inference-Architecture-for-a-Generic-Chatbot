@@ -1,7 +1,7 @@
 # NeuroRoute architecture
 
 How one chat message moves through the system, where each piece of code lives, and how it is
-measured. The README explains *why* (costs, models, risks); this file explains *how*.
+measured. [DESIGN.md](DESIGN.md) explains *why* (costs, models, risks); this file explains *how*.
 
 ## 1. Request flow
 
@@ -115,10 +115,10 @@ neuroroute/
 │   └── step7_logging/         logging_store.py (request_logs + dashboard aggregates)
 ├── ops/                       running it in production
 │   ├── budget.py              daily budget cap → tier ceiling
-│   ├── cost.py                README section 6 cost formulas
+│   ├── cost.py                DESIGN.md section 6 cost formulas
 │   ├── spike.py · tuning.py   rate limiter, FAQ pre-load · adaptive tuner
 │   └── seed.py · sample_data.py   load docs/kb into Qdrant · demo data
-├── eval/                      golden-set evaluation (section 8)
+├── eval/                      golden-set evaluation (DESIGN.md section 8)
 │   ├── datasets/golden_set.json   35 questions: public, multi-part, risky, follow-up, personal, mixed, unknown, blocked
 │   ├── dataset.py · metrics.py · judge.py · baseline.py · setup.py · runner.py · store.py
 │   └── __main__.py            python -m neuroroute.eval
@@ -172,7 +172,7 @@ log), so it never touches the serving system. Results go to `eval_results/*.json
 | latency, cost | p50 / p95 per question, cost per 1,000 requests, model calls per request, average time per step |
 
 The RAG triad uses the LLM judge (`--judge-model`, any OpenRouter model) when set, otherwise a
-word-overlap estimate. Baselines are the README's simple system (top-K + one fixed model) with
+word-overlap estimate. Baselines are the simple system from DESIGN.md (top-K + one fixed model) with
 the M1 and M3 models, answering the same questions without memory, routing or guardrails.
 
 OpenRouter model ids come from `NEUROROUTE_M1_MODEL_ID`, `NEUROROUTE_M2_MODEL_ID`,

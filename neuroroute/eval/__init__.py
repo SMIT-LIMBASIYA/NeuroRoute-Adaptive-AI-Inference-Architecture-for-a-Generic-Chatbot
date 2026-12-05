@@ -1,4 +1,4 @@
-"""Evaluation on a golden dataset (README section 8).
+"""Evaluation on a golden dataset (docs/DESIGN.md section 8).
 
     python -m neuroroute.eval                                   # offline, mock models, free
     python -m neuroroute.eval --llm openrouter --judge-model <openrouter id>

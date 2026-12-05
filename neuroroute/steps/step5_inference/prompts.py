@@ -1,7 +1,7 @@
 """Prompt layout tuned for prompt caching.
 
 The static prefix is identical on every call and comes first; user names, timestamps,
-retrieved chunks and the question come after it (README "Prompt caching").
+retrieved chunks and the question come after it (docs/DESIGN.md "Prompt caching").
 Do not put anything per-request (dates, ids) in STATIC_SYSTEM_PROMPT or caching silently stops.
 """
 

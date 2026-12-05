@@ -11,11 +11,13 @@ from unittest import mock
 
 try:
     from fastapi.testclient import TestClient
-except ImportError:  # pragma: no cover - optional dependency
+except (ImportError, RuntimeError):  # pragma: no cover - newer Starlette raises RuntimeError when httpx is missing
     TestClient = None
 
+NO_CLIENT = 'needs fastapi and httpx: pip install -e ".[api,dev]"'
 
-@unittest.skipIf(TestClient is None, "fastapi / httpx not installed")
+
+@unittest.skipIf(TestClient is None, NO_CLIENT)
 class ApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -128,7 +130,7 @@ class ApiTests(unittest.TestCase):
 class DefaultUserTests(unittest.TestCase):
     """Requests without X-User-Id: the demo user by default, anonymous when the default is empty."""
 
-    @unittest.skipIf(TestClient is None, "fastapi / httpx not installed")
+    @unittest.skipIf(TestClient is None, NO_CLIENT)
     def test_empty_default_user_is_anonymous(self):
         from neuroroute.api import deps
 

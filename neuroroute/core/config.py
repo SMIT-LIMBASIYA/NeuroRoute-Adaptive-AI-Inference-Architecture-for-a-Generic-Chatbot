@@ -1,6 +1,6 @@
 """Configuration: model prices, tier presets (Case 1 / Case 2), thresholds and request categories.
 
-Prices are USD per 1M tokens and come from README section 5. Re-check them before
+Prices are USD per 1M tokens and come from docs/DESIGN.md section 5. Re-check them before
 committing to a budget: they change often.
 """
 
@@ -24,7 +24,7 @@ class ModelSpec:
     min_cache_prefix_tokens: int = 0
 
 
-# README section 5. model_id values for non-Anthropic models are best guesses;
+# docs/DESIGN.md section 5. model_id values for non-Anthropic models are best guesses;
 # override them with NEUROROUTE_M*_MODEL_ID env vars if your provider names differ.
 MODEL_CATALOG: dict[str, ModelSpec] = {
     "haiku-5.5": ModelSpec("Haiku 5.5", "anthropic", "claude-haiku-5-5", 0.10, 0.01, 0.50, 1.25, 512),
@@ -70,7 +70,7 @@ class Thresholds:
 
 @dataclass
 class CategoryConfig:
-    """Request categories are configuration rows, not separate systems (README section 4)."""
+    """Request categories are configuration rows, not separate systems (docs/DESIGN.md section 4)."""
 
     name: str
     ttl_seconds: int
@@ -114,7 +114,7 @@ class Settings:
     chunk_overlap: int = 20
     max_output_tokens: int = 400
     embedding_dim: int = 384
-    # Spike handling (README "Handling known traffic spikes").
+    # Spike handling (docs/DESIGN.md "Handling known traffic spikes").
     load_shedding: bool = False
     load_shedding_cache_delta: float = 0.03
     rate_limit_per_minute: int = 30

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import socket
 import struct
@@ -16,6 +17,8 @@ from neuroroute.steps.step4_context import redis_vector_cache as rvc
 from neuroroute.steps.step4_context.cache import InMemorySemanticCache
 
 REDIS_URL = os.getenv("NEUROROUTE_TEST_REDIS_URL", "redis://localhost:6379/15")
+HAS_REDIS_PACKAGE = importlib.util.find_spec("redis") is not None
+NO_REDIS_PACKAGE = 'needs the redis package: pip install -e ".[live]"'
 
 
 def redis_available() -> bool:
@@ -60,12 +63,14 @@ class RedisVectorCacheUnitTests(unittest.TestCase):
         self.assertEqual(rvc._tag("events"), "events")
         self.assertEqual(rvc._tag("on-boarding 2"), "on\\-boarding\\ 2")
 
+    @unittest.skipUnless(HAS_REDIS_PACKAGE, NO_REDIS_PACKAGE)
     def test_falls_back_to_scan_cache_without_the_query_engine(self):
         with mock.patch.object(rvc, "RedisVectorCache", side_effect=RuntimeError("unknown command FT.INFO")):
             cache, kind = rvc.build_redis_cache("redis://localhost:6379/0", 384)
         self.assertEqual(kind, "redis-scan")
         self.assertIsInstance(cache, cache_module.RedisSemanticCache)
 
+    @unittest.skipUnless(HAS_REDIS_PACKAGE, NO_REDIS_PACKAGE)
     def test_vector_search_can_be_switched_off(self):
         with mock.patch.object(rvc, "RedisVectorCache") as vector_cache:
             _, kind = rvc.build_redis_cache("redis://localhost:6379/0", 384, vector_search=False)

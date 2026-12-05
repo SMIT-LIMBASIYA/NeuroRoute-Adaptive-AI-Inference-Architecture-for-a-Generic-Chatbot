@@ -1,4 +1,4 @@
-"""Evaluation (README section 8): metrics, golden set, an offline run, and saved reports."""
+"""Evaluation (docs/DESIGN.md section 8): metrics, golden set, an offline run, and saved reports."""
 
 from __future__ import annotations
 

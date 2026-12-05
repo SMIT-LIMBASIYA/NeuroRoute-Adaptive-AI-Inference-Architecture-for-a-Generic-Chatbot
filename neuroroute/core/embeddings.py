@@ -1,4 +1,4 @@
-"""Embeddings. The README calls for a self-hosted multilingual model with no per-call fee.
+"""Embeddings. docs/DESIGN.md calls for a self-hosted multilingual model with no per-call fee.
 
 ``HashingEmbedder`` is a dependency-free stand-in for tests and offline demos.
 ``SentenceTransformerEmbedder`` wraps a real open model (default: multilingual E5 small).

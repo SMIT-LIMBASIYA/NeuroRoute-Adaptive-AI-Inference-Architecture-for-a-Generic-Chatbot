@@ -1,4 +1,4 @@
-"""README section 6: the cost formulas reproduce the published figures."""
+"""docs/DESIGN.md section 6: the cost formulas reproduce the published figures."""
 
 from __future__ import annotations
 

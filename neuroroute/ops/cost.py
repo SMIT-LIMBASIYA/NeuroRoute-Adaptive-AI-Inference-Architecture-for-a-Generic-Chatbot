@@ -1,4 +1,4 @@
-"""Cost accounting: per-call cost from real token usage, plus the README section 6 planning formula."""
+"""Cost accounting: per-call cost from real token usage, plus the docs/DESIGN.md section 6 planning formula."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def call_cost(spec: ModelSpec, input_tokens: int, cached_tokens: int, cache_writ
 
 @dataclass
 class TrafficAssumptions:
-    """README section 2. Replace with logged values once you have them."""
+    """docs/DESIGN.md section 2. Replace with logged values once you have them."""
 
     static_tokens: int = 1024
     dynamic_tokens: int = 512

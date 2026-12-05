@@ -1,7 +1,7 @@
 """Offline demo:  python -m neuroroute
 
-Shows easy, medium, hard, personal, mixed and blocked queries taking different paths (README section 8),
-then the README cost plan and the request_logs summary.
+Shows easy, medium, hard, personal, mixed and blocked queries taking different paths (docs/DESIGN.md section 8),
+then the planned cost (docs/DESIGN.md section 6) and the request_logs summary.
 """
 
 from __future__ import annotations
@@ -47,8 +47,8 @@ def main() -> None:
 
     print("request_logs summary:", nr.log_store.summary(), "\n")
     plan = planned_monthly_cost("case1")
-    print("README cost plan, Case 1:", {k: round(v) for k, v in plan.items()})
-    print("README cost plan, Case 2:", {k: round(v) for k, v in planned_monthly_cost("case2").items()})
+    print("Planned monthly cost, Case 1:", {k: round(v) for k, v in plan.items()})
+    print("Planned monthly cost, Case 2:", {k: round(v) for k, v in planned_monthly_cost("case2").items()})
     print("Simple system, Grok 4.7: $", round(planned_simple_system_cost("grok-4.7")))
 
 

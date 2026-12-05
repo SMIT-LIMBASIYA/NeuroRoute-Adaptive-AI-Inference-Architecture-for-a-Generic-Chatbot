@@ -1,6 +1,6 @@
 """Adaptive tuning: learn from ``request_logs`` and adjust routing settings.
 
-Rules for now (README: "later with a small classifier"):
+Rules for now (docs/DESIGN.md: "later with a small classifier"):
 * If M1 keeps failing for a category, start that category on M2.
 * If users dislike cached answers, raise the direct-answer threshold T2.
 """

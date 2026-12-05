@@ -1,4 +1,4 @@
-"""The "simple system" from the README: embed -> top-K -> one fixed LLM -> response.
+"""The "simple system" from docs/DESIGN.md: embed -> top-K -> one fixed LLM -> response.
 
 No guardrails, routing, cache, reranker or escalation. The evaluation runs it on the same golden
 set to show what NeuroRoute's extra steps buy in accuracy, latency and cost.

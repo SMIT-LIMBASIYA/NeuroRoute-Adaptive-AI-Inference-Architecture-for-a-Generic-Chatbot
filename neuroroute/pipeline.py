@@ -1,4 +1,4 @@
-"""The NeuroRoute request pipeline (README section 4, "Flow"; diagram in docs/ARCHITECTURE.md).
+"""The NeuroRoute request pipeline (docs/DESIGN.md section 4, "Flow"; diagram in docs/ARCHITECTURE.md).
 
   1. input guardrail            || load conversation memory
   2. follow-up rewrite          (uses memory: "and for members?" -> a standalone question)

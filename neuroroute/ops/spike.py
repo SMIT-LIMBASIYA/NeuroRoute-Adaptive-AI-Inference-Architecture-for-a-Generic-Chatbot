@@ -1,6 +1,6 @@
 """Known-spike handling: cache pre-loading, load shedding and per-user rate limiting.
 
-Read replicas and server scaling (steps 2 and 3 in the README) are infrastructure, configured in
+Read replicas and server scaling (steps 2 and 3 in docs/DESIGN.md) are infrastructure, configured in
 docker-compose / your deployment, not here.
 """
 
