@@ -3,7 +3,7 @@
 import { el, fmt, statusDot, bindTip } from "./format.js";
 import { legend, SERIES } from "./charts.js";
 
-function detailRows(detail) {
+export function detailRows(detail) {
   return Object.entries(detail || {})
     .filter(([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && !v.length))
     .slice(0, 10)
@@ -95,14 +95,16 @@ export function renderRetrieved(retrieved) {
     el("tbody", {}, rows));
 }
 
-export function renderDetails(resp, { open = false } = {}) {
+// checks: false when the caller already shows the check chips (the chat shows them above this box).
+export function renderDetails(resp, { open = false, checks = true } = {}) {
   const total = (resp.trace || []).reduce((m, s) => Math.max(m, s.start_ms + s.ms), 0);
   const body = el("div", { class: "steps-body" },
-    el("div", { class: "section-label", text: "Checks" }), renderChecks(resp),
+    checks ? el("div", { class: "section-label", text: "Checks" }) : null, checks ? renderChecks(resp) : null,
     renderAttempts(resp.validation),
-    el("div", { class: "section-label", text: "Time per step" }), renderTimeline(resp.trace),
+    el("div", { class: "section-label", text: "Timeline (bars that overlap ran in parallel)" }), renderTimeline(resp.trace),
     resp.retrieved && resp.retrieved.length ? el("div", { class: "section-label", text: "Retrieved context" }) : null,
     renderRetrieved(resp.retrieved));
-  return el("details", { class: "steps", open },
-    el("summary", { text: `Steps & checks · ${(resp.trace || []).length} steps · ${fmt.ms(total)}` }), body);
+  const title = checks ? `Steps & checks · ${(resp.trace || []).length} steps · ${fmt.ms(total)}`
+    : "Timeline, model attempts & retrieved context";
+  return el("details", { class: "steps", open }, el("summary", { text: title }), body);
 }

@@ -264,7 +264,44 @@ pip install ".[api]" && uvicorn neuroroute.api:app --reload    # API + web UI on
 cp .env.example .env && docker compose up -d                    # Redis 8 + Qdrant + PostgreSQL + API, live models
 ```
 
-The web UI has four tabs: **Chat** (every answer shows the time of each step, the checks it passed, the model attempts and the reranked chunks), **Dashboard** (cost per day, request mix, escalation and cache-hit rates, reasoning tokens per call, budget), **Evaluation** (run the golden set and compare against the simple system) and **How it works**.
+### Run the web UI (frontend + backend)
+
+The FastAPI backend also serves the frontend (`neuroroute/frontend/`), so one command starts both and the page is already connected to the API: same address, no separate frontend server, no CORS setup. On Windows (PowerShell), from the project folder:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[api]"
+.venv\Scripts\python -m uvicorn neuroroute.api:app --reload --port 8000
+```
+
+Open **http://localhost:8000**. This is offline mode: mock models and in-memory stores, no keys needed. (macOS / Linux: use `.venv/bin/python` instead of `.venv\Scripts\python`.)
+
+Ask a question (or click one under *Try these*) and the Chat tab draws the request as a flow while it runs:
+
+- Each backend step is a box with its time, status (✓ passed, ● cache hit, – skipped, ! warning, ✕ failed/blocked), what it decided (route, cache similarity, candidates kept by the reranker, tokens, confidence vs threshold) and its cost. Hover a box for every detail.
+- Boxes appear as the steps start, running ones count up, and steps the pipeline runs in parallel share a dashed "in parallel" stage (input guardrail ∥ memory, routing ∥ embed → cache, SQL ∥ retrieval, confidence + verifier ∥ output guardrail).
+- The header gives the step count, total time and the slowest step. Offline answers take a few milliseconds, so the flow replays stage by stage; **▶ Replay** plays it again.
+- Below the flow: the check chips (guardrails, memory, routing, cache, confidence, cache write, budget) and a collapsible timeline with the model attempts and the reranked chunks.
+
+The page reads `POST /chat/stream`, which sends one JSON line per step as it starts and ends, then the full answer (the same body as `POST /chat`).
+
+**Real models through OpenRouter, without Docker:** stop the server, copy `.env.example` to `.env`, and set these in `.env`:
+
+```
+NEUROROUTE_MODE=live
+NEUROROUTE_LLM=openrouter
+OPENROUTER_API_KEY=<your key>
+NEUROROUTE_M1_MODEL_ID=<OpenRouter id, provider/model>
+NEUROROUTE_M2_MODEL_ID=<OpenRouter id>
+NEUROROUTE_M3_MODEL_ID=<OpenRouter id>
+NEUROROUTE_CACHE=memory
+NEUROROUTE_VECTOR=memory
+NEUROROUTE_DB=sqlite
+```
+
+Then start it with `.venv\Scripts\python -m uvicorn neuroroute.api:app --port 8000 --env-file .env`. The model steps now take real time, so you can watch each box run live. With `docker compose up -d` (Redis, Qdrant, PostgreSQL) leave out the three `=memory` / `=sqlite` lines.
+
+The web UI has four tabs: **Chat** (the live step flow above, the checks each answer passed, the model attempts and the reranked chunks), **Dashboard** (cost per day, request mix, escalation and cache-hit rates, reasoning tokens per call, budget), **Evaluation** (run the golden set and compare against the simple system) and **How it works**.
 
 | README part | Code |
 |---|---|
@@ -291,7 +328,7 @@ The web UI has four tabs: **Chat** (every answer shows the time of each step, th
 | Web UI | `neuroroute/frontend/` |
 
 API endpoints:
-- Chat: `POST /chat` (`session_id` keeps the conversation memory), `POST /feedback`, `GET` / `DELETE /chat/sessions/{id}`.
+- Chat: `POST /chat` (`session_id` keeps the conversation memory), `POST /chat/stream` (same answer, with each step streamed as newline-delimited JSON), `POST /feedback`, `GET` / `DELETE /chat/sessions/{id}`.
 - Info: `GET /health`, `GET /config`.
 - Admin (`X-Admin-Token` header): `GET /dashboard?days=14`, `GET /stats`, `POST /admin/documents`, `POST /admin/cache/preload`, `POST /admin/cache/invalidate/{category}`, `POST /admin/load-shedding/{true|false}`, `POST /admin/tune`, `POST /admin/budget`.
 - Evaluation (admin): `GET /eval/datasets`, `GET /eval/runs`, `GET /eval/runs/{id}`, `POST /eval/run`, `GET /eval/status`.

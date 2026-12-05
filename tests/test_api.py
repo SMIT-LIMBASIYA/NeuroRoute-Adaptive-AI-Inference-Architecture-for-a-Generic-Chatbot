@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import time
@@ -61,6 +62,30 @@ class ApiTests(unittest.TestCase):
         other = self.client.get("/chat/sessions/api-s1", headers={"X-User-Id": "u2"}).json()["turns"]
         self.assertEqual(other, [])
         self.assertTrue(self.client.delete("/chat/sessions/api-s1", headers={"X-User-Id": "u1"}).json()["cleared"])
+
+    def test_chat_stream_sends_each_step_then_the_answer(self):
+        r = self.client.post("/chat/stream", json={"query": "When do orientation sessions run for new members?",
+                                                   "session_id": "api-stream"}, headers={"X-User-Id": "u1"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.headers["content-type"].startswith("application/x-ndjson"))
+        events = [json.loads(line) for line in r.text.splitlines() if line.strip()]
+        types = [e["type"] for e in events]
+        self.assertEqual(types[-1], "result")
+        self.assertIn("step_start", types)
+        self.assertIn("step_end", types)
+        result = events[-1]["data"]
+        self.assertEqual(result["route"], "rag")
+        streamed = {(e["step"], e["start_ms"]) for e in events if e["type"] == "step_end"}
+        self.assertEqual(streamed, {(s["step"], s["start_ms"]) for s in result["trace"]})
+
+    def test_chat_stream_reports_errors_in_the_stream(self):
+        from neuroroute.api.routes import chat as chat_routes
+
+        with mock.patch.object(chat_routes.pipeline, "handle", side_effect=RuntimeError("provider down")):
+            r = self.client.post("/chat/stream", json={"query": "hello there"}, headers={"X-User-Id": "u1"})
+        last = json.loads(r.text.splitlines()[-1])
+        self.assertEqual(last["type"], "error")
+        self.assertIn("provider down", last["detail"])
 
     def test_anonymous_user_cannot_read_records(self):
         r = self.chat("Which events am I registered for?", user="anonymous")

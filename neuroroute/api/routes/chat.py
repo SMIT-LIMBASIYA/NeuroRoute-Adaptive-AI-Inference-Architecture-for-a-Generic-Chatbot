@@ -2,16 +2,27 @@
 
 from __future__ import annotations
 
+import json
+import queue
+import threading
 from dataclasses import asdict
+from typing import Iterator
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 
-from ...core.schemas import ChatRequest, User
+from ...core.schemas import ChatRequest, ChatResponse, User
 from ...steps.step2_memory import session_key
 from ..deps import current_user, pipeline
 from ..schemas import ChatIn, FeedbackIn
 
 router = APIRouter(tags=["chat"])
+
+
+def response_json(resp: ChatResponse) -> dict:
+    data = asdict(resp)
+    data["route"] = resp.route.value
+    return data
 
 
 @router.post("/chat")
@@ -20,9 +31,33 @@ def chat(body: ChatIn, user: User = Depends(current_user)) -> dict:
         resp = pipeline.handle(ChatRequest(body.query, user, body.session_id))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"{type(exc).__name__}: {exc}") from exc
-    data = asdict(resp)
-    data["route"] = resp.route.value
-    return data
+    return response_json(resp)
+
+
+@router.post("/chat/stream")
+def chat_stream(body: ChatIn, user: User = Depends(current_user)) -> StreamingResponse:
+    """Same answer as /chat, sent as newline-delimited JSON so the UI can draw the flow live:
+    ``{"type": "step_start" | "step_end", ...step}`` while the pipeline runs, then
+    ``{"type": "result", "data": <same body as /chat>}`` or ``{"type": "error", "detail": ...}``."""
+    events: queue.Queue = queue.Queue()
+    request = ChatRequest(body.query, user, body.session_id)
+
+    def run() -> None:
+        try:
+            events.put({"type": "result", "data": response_json(pipeline.handle(request, on_step=events.put))})
+        except Exception as exc:
+            events.put({"type": "error", "detail": f"{type(exc).__name__}: {exc}"})
+        finally:
+            events.put(None)
+
+    threading.Thread(target=run, name="neuroroute-chat-stream", daemon=True).start()
+
+    def lines() -> Iterator[str]:
+        while (event := events.get()) is not None:
+            yield json.dumps(event, default=str) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @router.post("/feedback")

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from .core.config import Settings
 from .core.embeddings import Embedder
 from .core.schemas import ChatRequest, ChatResponse, Chunk, ConfidenceReport, Decision, GuardrailResult, Route, SQLResult
-from .core.trace import BLOCKED, FAIL, HIT, SKIP, WARN, StepTrace, Tracer
+from .core.trace import BLOCKED, FAIL, HIT, SKIP, WARN, StepListener, StepTrace, Tracer
 from .ops.budget import CEILING, BudgetGuard
 from .ops.spike import FAQ, RateLimiter
 from .steps.step1_guardrails.decisions import DecisionClient
@@ -115,8 +115,9 @@ class NeuroRoute:
         self.components = {"reranker": self.reranker.name, **(components or {})}
 
     # ------------------------------------------------------------------------------------------
-    def handle(self, request: ChatRequest) -> ChatResponse:
-        tracer = Tracer()
+    def handle(self, request: ChatRequest, on_step: StepListener | None = None) -> ChatResponse:
+        """Answer one question. ``on_step`` (optional) gets an event as each step starts and ends."""
+        tracer = Tracer(on_step)
         th = self.settings.thresholds
         log = RequestLog(request_id=request.request_id, route=Route.BLOCKED.value, user_id=request.user.id,
                          session_id=request.session_id)
@@ -162,7 +163,10 @@ class NeuroRoute:
             return resp
 
         # 1. Input guardrail (with the per-user rate limit)  ||  load conversation memory.
-        history_future = self.pool.submit(self._load_history, mem_key, tracer) if self.pool and mem_key else None
+        history_future = None
+        if self.pool and mem_key:
+            tracer.parallel(["input_guardrail"], ["memory"])
+            history_future = self.pool.submit(self._load_history, mem_key, tracer)
         with tracer.step("input_guardrail", "Input guardrail") as s:
             limiter_key = request.user.id or request.session_id or "anonymous"
             if not self.rate_limiter.allow(limiter_key):
@@ -212,7 +216,10 @@ class NeuroRoute:
             history_personal = any(t.personal for t in recent)
 
         # 3. JEV routing  ||  embed + semantic cache lookup (used only if the route is public RAG).
-        probe_future = self.pool.submit(self._probe_cache, question, tracer) if self.pool else None
+        probe_future = None
+        if self.pool:
+            tracer.parallel(["routing"], ["embed", "cache"])
+            probe_future = self.pool.submit(self._probe_cache, question, tracer)
         with tracer.step("routing", "JEV routing") as s:
             decision = self.jev.decide(question)
             s.cost_usd = decision.router_cost_usd
@@ -395,6 +402,7 @@ class NeuroRoute:
             return out
 
         if self.pool is not None and use_verifier:
+            tracer.parallel([f"confidence:{tier}"], [f"output_guardrail:{tier}"])
             future = self.pool.submit(output)
             report = confidence()
             return report, future.result()

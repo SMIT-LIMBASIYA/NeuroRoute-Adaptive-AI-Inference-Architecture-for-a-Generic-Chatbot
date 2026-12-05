@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from neuroroute import Route, Settings, User, build_offline
+from neuroroute import ChatRequest, Route, Settings, User, build_offline
 from neuroroute.ops.sample_data import EVENT_FAQS
 from neuroroute.ops.spike import RateLimiter
 from neuroroute.steps.step4_context.retrieval import Document
@@ -154,6 +154,33 @@ class TraceAndChecksTests(unittest.TestCase):
             kwargs = {"user": user} if user else {}
             a, b = ask(self.nr, query, **kwargs), ask(sequential, query, **kwargs)
             self.assertEqual((a.route, a.tier_path, a.answer), (b.route, b.tier_path, b.answer))
+        sequential.close()
+
+    def test_on_step_reports_every_step_live(self):
+        events = []
+        r = self.nr.handle(ChatRequest(ORIENTATION, ASHA, session_id="live-1"), on_step=events.append)
+        ended = {(e["step"], e["start_ms"]) for e in events if e["type"] == "step_end"}
+        self.assertEqual(ended, {(s["step"], s["start_ms"]) for s in r.trace})
+        for e in events:
+            if e["type"] == "step_start":
+                self.assertIn((e["step"], e["start_ms"]), ended)  # every started step also ends
+
+    def test_parallel_steps_share_a_group(self):
+        r = ask(self.nr, ORIENTATION, session_id="par-1")
+        by_step = {s["step"]: s for s in r.trace}
+        guard, memory = by_step["input_guardrail"], by_step["memory"]
+        self.assertIsNotNone(guard["group"])
+        self.assertEqual((memory["group"], guard["lane"], memory["lane"]), (guard["group"], 0, 1))
+        routing, embed, cache = by_step["routing"], by_step["embed"], by_step["cache"]
+        self.assertEqual({routing["group"], embed["group"], cache["group"]}, {routing["group"]})
+        self.assertNotEqual(routing["group"], guard["group"])
+        self.assertEqual((routing["lane"], embed["lane"], cache["lane"]), (0, 1, 1))  # embed then cache, beside routing
+        self.assertIsNone(by_step["retrieval"]["group"])
+
+        sequential_settings = Settings()
+        sequential_settings.parallel_steps = False
+        sequential = build_offline(sequential_settings)
+        self.assertTrue(all(s["group"] is None for s in ask(sequential, ORIENTATION, session_id="par-2").trace))
         sequential.close()
 
     def test_trace_is_stored_in_request_logs(self):

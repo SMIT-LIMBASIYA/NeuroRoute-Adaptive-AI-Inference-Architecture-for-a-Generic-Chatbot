@@ -1,7 +1,12 @@
-// Chat tab: session (memory) handling, quick questions, messages with per-step details.
+// Chat tab: session (memory) handling, quick questions, and answers with their step flow.
+// Questions go to /chat/stream, so the flow is drawn live as each backend step starts and ends.
 import { api, currentUser } from "./api.js";
 import { el, fmt } from "./format.js";
-import { renderDetails } from "./trace.js";
+import { createLiveFlow, flowCard } from "./flow.js";
+import { renderChecks, renderDetails } from "./trace.js";
+
+// Faster than this, the live flow is gone before anyone can see it, so the answer replays it.
+const REPLAY_BELOW_MS = 800;
 
 const QUICK = [
   ["RAG · M1", "When do orientation sessions run for new members?"],
@@ -58,8 +63,6 @@ async function feedback(requestId, rating, on, off) {
 }
 
 function addBot(r) {
-  // Collapse the previous answer's details so the newest one stands out.
-  document.querySelectorAll("#messages details.steps[open]").forEach((d) => d.removeAttribute("open"));
   const tiers = r.tier_path && r.tier_path.length ? r.tier_path.join(" → ") : "no model";
   const up = el("button", { class: "fb-btn", title: "Good answer", text: "👍" });
   const down = el("button", { class: "fb-btn", title: "Bad answer", text: "👎" });
@@ -79,8 +82,34 @@ function addBot(r) {
     ? el("div", { class: "understood" }, "Understood as: ", el("b", { text: r.standalone_query }))
     : null;
   $("messages").appendChild(el("div", { class: "msg bot" },
-    el("div", { class: "bubble", text: r.answer }), understood, meta, renderDetails(r, { open: true })));
+    el("div", { class: "bubble", text: r.answer }), understood, meta,
+    flowCard(r, { animate: r.latency_ms < REPLAY_BELOW_MS }),
+    renderChecks(r),
+    renderDetails(r, { checks: false })));
   scrollDown();
+}
+
+// Send the question and draw each step as the backend reports it; returns the final answer.
+async function streamAnswer(q) {
+  const live = createLiveFlow();
+  const pending = el("div", { class: "msg bot" }, el("div", { class: "bubble muted", text: "Thinking…" }), live.node);
+  $("messages").appendChild(pending);
+  scrollDown();
+  let result = null;
+  let failure = null;
+  try {
+    await api.stream("/chat/stream", { query: q, session_id: sessionId }, (ev) => {
+      if (ev.type === "step_start" || ev.type === "step_end") { live.update(ev); scrollDown(); }
+      else if (ev.type === "result") result = ev.data;
+      else if (ev.type === "error") failure = ev.detail;
+    });
+  } finally {
+    live.stop();
+    pending.remove();
+  }
+  if (failure) throw new Error(failure);
+  if (!result) throw new Error("The server closed the connection before the answer was ready.");
+  return result;
 }
 
 async function ask(text) {
@@ -92,7 +121,7 @@ async function ask(text) {
   addUser(q);
   $("query-input").value = "";
   try {
-    addBot(await api.post("/chat", { query: q, session_id: sessionId }));
+    addBot(await streamAnswer(q));
     refreshMemory();
   } catch (err) {
     addError(err.message);

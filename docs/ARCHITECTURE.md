@@ -7,7 +7,8 @@ measured. The README explains *why* (costs, models, risks); this file explains *
 
 Boxes side by side inside a dashed group run **at the same time** (`settings.parallel_steps`,
 a shared thread pool in `pipeline.py`). Every box is timed by `core/trace.py`; the timeline comes
-back with the answer and is stored in `request_logs.trace_json`.
+back with the answer and is stored in `request_logs.trace_json`. `POST /chat/stream` also sends each
+step as it starts and ends, so the Chat tab draws this flow live, with the time of every box.
 
 ```mermaid
 flowchart TD
@@ -102,7 +103,7 @@ neuroroute/
 │   ├── schemas.py             ChatRequest / ChatResponse / Chunk / Decision ...
 │   ├── embeddings.py          hashing (offline) and sentence-transformers embedders
 │   ├── text.py                tokenizing, stemming, overlap
-│   └── trace.py               per-step timer used for the UI timeline and trace_json
+│   └── trace.py               per-step timer (+ live step events) used for the UI flow, timeline and trace_json
 ├── steps/                     one folder per pipeline step, in order
 │   ├── step1_guardrails/      input + output guardrails, AI Gateway decision client
 │   ├── step2_memory/          memory.py (per-session turns) · followup.py (standalone rewrite)
@@ -124,7 +125,7 @@ neuroroute/
 ├── api/                       HTTP layer
 │   ├── app.py · deps.py · schemas.py
 │   └── routes/                chat.py · dashboard.py · evaluation.py · admin.py
-├── frontend/                  index.html · css/app.css · js/{main,api,format,charts,trace,chat,dashboard,eval}.js
+├── frontend/                  index.html · css/app.css · js/{main,api,format,charts,flow,trace,chat,dashboard,eval}.js
 ├── pipeline.py                the flow in section 1
 └── factory.py                 builds the pipeline (offline or from .env)
 sql/schema.sql, sql/migrations/   PostgreSQL tables (+ 002: trace / memory / budget columns)
@@ -143,7 +144,7 @@ tests/                         one test file per area
 | Redis vector cache | `steps/step4_context/redis_vector_cache.py` | HNSW index (`FT.CREATE … VECTOR HNSW … COSINE`) and `FT.SEARCH … KNN 1`. Entries are hashes with a native TTL; category invalidation is a TAG query. Falls back to the scan cache on Redis without the query engine. |
 | Daily budget cap | `ops/budget.py`, `steps/step5_inference/tiers.py` | Spend is tracked per UTC day (reloaded from `request_logs` on restart). ≥ 80% of `NEUROROUTE_DAILY_BUDGET_USD` → highest tier M2; ≥ 100% → M1. Risky questions keep M2. |
 | Dashboard | `steps/step7_logging/logging_store.py` (`dashboard()`), `api/routes/dashboard.py` | Cost per day, request mix (cache / SQL template / M1 / M2 / M3 / blocked), escalation rate, cache hit rate, reasoning tokens per call, model calls per request, p50/p95 latency, average time per step. |
-| Step timeline + checks in the UI | `core/trace.py`, `frontend/js/trace.js` | Every answer shows each step's start, duration, cost and status, plus the guardrail, routing, cache, confidence, output-check, cache-write and budget results. |
+| Live step flow + checks in the UI | `core/trace.py`, `api/routes/chat.py` (`/chat/stream`), `frontend/js/flow.js`, `trace.js` | While a question runs, each step appears as a box with its time, status, decision and cost; steps started together (`Tracer.parallel`) share an "in parallel" stage. Every answer also shows the guardrail, routing, cache, confidence, output-check, cache-write and budget results and a timeline of when each step ran. |
 | Golden-set evaluation | `neuroroute/eval/` | See section 5. |
 
 ## 5. Evaluation

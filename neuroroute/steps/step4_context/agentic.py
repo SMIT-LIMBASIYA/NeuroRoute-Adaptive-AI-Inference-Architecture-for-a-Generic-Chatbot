@@ -48,6 +48,7 @@ class AgenticFlow:
             pool: Executor | None = None) -> AgentContext:
         tracer = tracer or Tracer()
         if pool is not None:
+            tracer.parallel(["sql"], ["retrieval"])
             sql_future = pool.submit(self._sql, question, user, tracer)
             candidates = self.search.candidates_for(question, user, category, tracer=tracer)
             sql_results = sql_future.result()
