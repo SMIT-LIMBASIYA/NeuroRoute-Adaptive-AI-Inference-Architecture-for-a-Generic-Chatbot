@@ -97,7 +97,19 @@ class Settings:
     verifier_model: ModelSpec = MODEL_CATALOG["haiku-5.5"]
     thresholds: Thresholds = field(default_factory=Thresholds)
     categories: dict[str, CategoryConfig] = field(default_factory=dict)
-    retrieval_top_k: int = 5
+    retrieval_top_k: int = 5  # chunks given to the model, after reranking
+    retrieval_candidates: int = 20  # chunks fetched from the vector DB for the reranker to choose from
+    reranker: str = "lexical"  # lexical | cross-encoder | none
+    reranker_model: str = "BAAI/bge-reranker-v2-m3"
+    # Conversation memory (step 2).
+    memory_turns: int = 6  # turns kept per session
+    memory_prompt_turns: int = 3  # most recent turns shown to the model as HISTORY
+    memory_ttl_seconds: int = 30 * 60
+    # Daily LLM budget (0 = no cap). Past soft_ratio the top tier is capped at M2; past 100% at M1.
+    daily_budget_usd: float = 0.0
+    budget_soft_ratio: float = 0.8
+    # Run independent steps (cache lookup / retrieval, SQL / retrieval, verifier / output check) in parallel.
+    parallel_steps: bool = True
     chunk_size: int = 120
     chunk_overlap: int = 20
     max_output_tokens: int = 400
@@ -140,6 +152,12 @@ class Settings:
         th.cache_t2 = float(os.getenv("NEUROROUTE_CACHE_T2", th.cache_t2))
         th.confidence_accept = float(os.getenv("NEUROROUTE_CONFIDENCE_ACCEPT", th.confidence_accept))
         settings.retrieval_top_k = int(os.getenv("NEUROROUTE_TOP_K", settings.retrieval_top_k))
+        settings.retrieval_candidates = int(os.getenv("NEUROROUTE_CANDIDATES", settings.retrieval_candidates))
+        settings.reranker = os.getenv("NEUROROUTE_RERANKER", settings.reranker)
+        settings.reranker_model = os.getenv("NEUROROUTE_RERANKER_MODEL", settings.reranker_model)
+        settings.memory_turns = int(os.getenv("NEUROROUTE_MEMORY_TURNS", settings.memory_turns))
+        settings.daily_budget_usd = float(os.getenv("NEUROROUTE_DAILY_BUDGET_USD", settings.daily_budget_usd))
+        settings.parallel_steps = os.getenv("NEUROROUTE_PARALLEL", "1").lower() not in ("0", "false")
         settings.chunk_size = int(os.getenv("NEUROROUTE_CHUNK_SIZE", settings.chunk_size))
         settings.chunk_overlap = int(os.getenv("NEUROROUTE_CHUNK_OVERLAP", settings.chunk_overlap))
         settings.support_contact = os.getenv("NEUROROUTE_SUPPORT_CONTACT", settings.support_contact)

@@ -1,1 +1,1 @@
-"""Pipeline steps in execution order (step1_guardrails -> step6_logging)."""
+"""Pipeline steps in execution order (step1_guardrails -> step7_logging)."""

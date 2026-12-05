@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from ..steps.step3_context.retrieval import Document
+from ..steps.step4_context.retrieval import Document
 from .spike import FAQ
 
 KNOWLEDGE_BASE: list[Document] = [

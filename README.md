@@ -253,37 +253,51 @@ Build about 200 test queries (easy, moderate, high-risk, personal-data, mixed-la
 
 ## 10. Running the code
 
-The `neuroroute/` package implements the flow in section 4. The core and the offline demo use only the Python standard library; real services are optional extras.
+The `neuroroute/` package implements the flow in section 4. The core, the offline demo and the evaluation use only the Python standard library; real services are optional extras. **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** has the request-flow diagram (which steps run in parallel), the component diagram and the folder structure.
 
 ```bash
-python -m neuroroute            # offline demo: easy, medium, hard, personal, mixed and blocked queries
-python -m unittest              # 23 offline tests (also runs under pytest)
-pip install ".[api]" && uvicorn neuroroute.api:app --reload    # HTTP API, offline mode by default
-cp .env.example .env && docker compose up -d                    # Redis + Qdrant + PostgreSQL + API, live models
+python -m neuroroute                     # offline demo: easy, medium, hard, personal, mixed and blocked queries
+python -m unittest discover -s tests     # offline tests (also run under pytest)
+python -m neuroroute.eval                # golden-set evaluation with mock models (free, seconds)
+python -m neuroroute.eval --llm openrouter --judge-model <openrouter model id>   # real models + LLM judge
+pip install ".[api]" && uvicorn neuroroute.api:app --reload    # API + web UI on http://localhost:8000, offline mode by default
+cp .env.example .env && docker compose up -d                    # Redis 8 + Qdrant + PostgreSQL + API, live models
 ```
+
+The web UI has four tabs: **Chat** (every answer shows the time of each step, the checks it passed, the model attempts and the reranked chunks), **Dashboard** (cost per day, request mix, escalation and cache-hit rates, reasoning tokens per call, budget), **Evaluation** (run the golden set and compare against the simple system) and **How it works**.
 
 | README part | Code |
 |---|---|
-| Core config, schemas, text & embeddings | `neuroroute/core/` |
+| Core config, schemas, text, embeddings, step timer | `neuroroute/core/` |
 | Step 1 — Input / output guardrail | `neuroroute/steps/step1_guardrails/guardrails.py` |
-| Step 2 — JEV decision engine (rules first, Haiku when unsure) | `neuroroute/steps/step2_routing/jev.py` |
-| Step 3a — Redis semantic cache (T1 / T2, per-category TTL, invalidation) | `neuroroute/steps/step3_context/cache.py` |
-| Step 3b — SQL tool (parameterized, user-scoped templates; no-LLM answers) | `neuroroute/steps/step3_context/sql_tool.py` |
-| Step 3c — RAG (Qdrant, category and visibility filters) | `neuroroute/steps/step3_context/retrieval.py` |
-| Step 3d — Agentic flow (SQL + retrieval) | `neuroroute/steps/step3_context/agentic.py` |
-| Step 4a — Tier selector and escalation | `neuroroute/steps/step4_inference/tiers.py` |
-| Step 4b — Model clients (Haiku 5.5, Grok 4.3 / 4.7, Gemini 3.8 Flash, offline mocks) | `neuroroute/steps/step4_inference/llm.py` |
-| Step 4c — Cache-friendly prompt layout | `neuroroute/steps/step4_inference/prompts.py` |
-| Step 5 — Confidence check and verifier | `neuroroute/steps/step5_verification/confidence.py` |
-| Step 6 — `request_logs` | `neuroroute/steps/step6_logging/logging_store.py`, `sql/schema.sql` |
-| Orchestration (the flowchart) | `neuroroute/pipeline.py` |
+| Step 2 — Conversation memory and follow-up rewrite | `neuroroute/steps/step2_memory/` |
+| Step 3 — JEV decision engine (rules first, Haiku when unsure) | `neuroroute/steps/step3_routing/jev.py` |
+| Step 4a — Redis semantic cache (vector index, T1 / T2, per-category TTL, invalidation) | `neuroroute/steps/step4_context/redis_vector_cache.py`, `cache.py` |
+| Step 4b — SQL tool (parameterized, user-scoped templates; no-LLM answers) | `neuroroute/steps/step4_context/sql_tool.py` |
+| Step 4c — RAG (Qdrant top-20, category and visibility filters) → reranker → top-5 | `neuroroute/steps/step4_context/retrieval.py`, `reranker.py`, `search.py` |
+| Step 4d — Agentic flow (SQL ∥ retrieval) | `neuroroute/steps/step4_context/agentic.py` |
+| Step 5a — Tier selector, escalation, budget ceiling | `neuroroute/steps/step5_inference/tiers.py` |
+| Step 5b — Model clients (Haiku 5.5, Grok 4.3 / 4.7, Gemini 3.8 Flash, OpenRouter, offline mocks) | `neuroroute/steps/step5_inference/llm.py` |
+| Step 5c — Cache-friendly prompt layout (static prefix → history → context → question) | `neuroroute/steps/step5_inference/prompts.py` |
+| Step 6 — Confidence check and verifier | `neuroroute/steps/step6_verification/confidence.py` |
+| Step 7 — `request_logs` and dashboard aggregates | `neuroroute/steps/step7_logging/logging_store.py`, `sql/schema.sql`, `sql/migrations/` |
+| Orchestration (the flowchart, parallel steps) | `neuroroute/pipeline.py` |
+| Daily budget cap | `neuroroute/ops/budget.py` |
 | Adaptive tuning | `neuroroute/ops/tuning.py` |
 | Spike handling (cache pre-load, load shedding, rate limits) | `neuroroute/ops/spike.py`, `NeuroRoute.preload_cache` |
 | Cost formula (section 6) | `neuroroute/ops/cost.py` (reproduces every figure in section 6) |
-| Evaluation plan (section 8) | `neuroroute/ops/evaluation.py` |
+| Evaluation plan (section 8): golden set, recall / precision, RAG triad, latency, cost, baselines | `neuroroute/eval/` |
+| HTTP API | `neuroroute/api/` (`app.py`, `routes/`) |
+| Web UI | `neuroroute/frontend/` |
 
-API endpoints: `POST /chat`, `POST /feedback`, and admin endpoints (`X-Admin-Token` header) `GET /stats`, `POST /admin/documents`, `POST /admin/cache/preload`, `POST /admin/cache/invalidate/{category}`, `POST /admin/load-shedding/{true|false}`, `POST /admin/tune`. The `X-User-Id` header stands in for real authentication: set it in your gateway after verifying the login, never from the client.
+API endpoints:
+- Chat: `POST /chat` (`session_id` keeps the conversation memory), `POST /feedback`, `GET` / `DELETE /chat/sessions/{id}`.
+- Info: `GET /health`, `GET /config`.
+- Admin (`X-Admin-Token` header): `GET /dashboard?days=14`, `GET /stats`, `POST /admin/documents`, `POST /admin/cache/preload`, `POST /admin/cache/invalidate/{category}`, `POST /admin/load-shedding/{true|false}`, `POST /admin/tune`, `POST /admin/budget`.
+- Evaluation (admin): `GET /eval/datasets`, `GET /eval/runs`, `GET /eval/runs/{id}`, `POST /eval/run`, `GET /eval/status`.
+
+The `X-User-Id` header stands in for real authentication: set it in your gateway after verifying the login, never from the client. **Requests without it are treated as the logged-in demo user `NEUROROUTE_DEFAULT_USER_ID` (default `u1`)**, so anyone who can reach the API can read that user's records. Before exposing it, put a real login in front of it, or set `NEUROROUTE_DEFAULT_USER_ID=` (empty) so requests without the header are anonymous.
 
 Notes:
-- Offline mode uses a hashing embedder and extractive mock models, so its confidence scores and answers show the routing, not real quality. Run section 8 with real models before trusting the thresholds.
+- Offline mode uses a hashing embedder and extractive mock models, so its confidence scores and answers show the routing, not real quality. Run section 8 with real models (`--llm openrouter`) before trusting the thresholds.
 - Load shedding here *lowers* the cache thresholds by `load_shedding_cache_delta`, so more spike traffic is answered from cache. Section 4 says "raise"; change the sign in `Settings.effective_cache_thresholds` if that was intended.

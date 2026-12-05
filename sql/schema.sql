@@ -27,7 +27,12 @@ CREATE TABLE IF NOT EXISTS request_logs (
     verifier_used      INTEGER DEFAULT 0,
     complexity         DOUBLE PRECISION,
     risky              INTEGER DEFAULT 0,
-    feedback           INTEGER                        -- -1, 0, 1
+    feedback           INTEGER,                       -- -1, 0, 1
+    llm_calls          INTEGER DEFAULT 0,             -- model calls in this request (tiers + router + verifier + rewriter)
+    session_id         TEXT,
+    is_followup        INTEGER DEFAULT 0,
+    budget_level       TEXT,                          -- off | normal | soft | hard
+    trace_json         TEXT                           -- per-step timings, JSON array
 );
 CREATE INDEX IF NOT EXISTS request_logs_created_idx ON request_logs (created_at);
 CREATE INDEX IF NOT EXISTS request_logs_category_idx ON request_logs (category, created_at);

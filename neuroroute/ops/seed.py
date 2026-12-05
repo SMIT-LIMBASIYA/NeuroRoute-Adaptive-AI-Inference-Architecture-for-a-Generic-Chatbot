@@ -13,8 +13,8 @@ from pathlib import Path
 
 from ..core.config import Settings
 from ..core.embeddings import HashingEmbedder, SentenceTransformerEmbedder
-from ..steps.step3_context.cache import RedisSemanticCache
-from ..steps.step3_context.retrieval import Document, QdrantRetriever, chunk_text
+from ..steps.step4_context.cache import RedisSemanticCache
+from ..steps.step4_context.retrieval import Document, QdrantRetriever, chunk_text
 from .sample_data import EVENT_FAQS, KNOWLEDGE_BASE
 
 KB_FILE_CATEGORIES = {
@@ -39,7 +39,12 @@ def load_dotenv(path: Path = Path(".env")) -> None:
         os.environ.setdefault(key.strip(), value.strip())
 
 
-def load_kb_documents(kb_dir: Path = Path("docs/kb")) -> list[Document]:
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_KB_DIR = PROJECT_ROOT / "docs" / "kb"
+
+
+def load_kb_documents(kb_dir: Path = DEFAULT_KB_DIR) -> list[Document]:
+    """The built-in sample knowledge base plus every Markdown file in ``docs/kb``."""
     docs: list[Document] = list(KNOWLEDGE_BASE)
     if kb_dir.is_dir():
         for file in sorted(kb_dir.glob("*.md")):
@@ -63,7 +68,7 @@ def clear_redis_cache(redis_url: str, prefix: str = "nr:cache") -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Seed Qdrant and Redis from docs/kb and sample_data.")
     parser.add_argument("--env", default=".env", help="Path to .env file (default: .env)")
-    parser.add_argument("--kb-dir", default="docs/kb", help="Directory of Markdown KB documents")
+    parser.add_argument("--kb-dir", default=str(DEFAULT_KB_DIR), help="Directory of Markdown KB documents")
     parser.add_argument("--with-faqs", action="store_true", help="Also preload EVENT_FAQS into Redis")
     parser.add_argument("--reset", action="store_true", help="Remove all previous Qdrant vectors and Redis cache first")
     args = parser.parse_args()

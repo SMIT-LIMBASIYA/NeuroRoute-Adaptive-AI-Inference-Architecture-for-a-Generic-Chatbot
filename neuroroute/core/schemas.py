@@ -72,6 +72,12 @@ class Chunk:
     category: str = "general"
     visibility: str = Visibility.PUBLIC.value
     source: str | None = None
+    rerank_score: float | None = None  # set by the reranker; ``score`` stays the vector similarity
+
+    def summary(self) -> dict:
+        return {"id": self.id, "source": self.source or self.id, "category": self.category,
+                "score": round(self.score, 4),
+                "rerank_score": None if self.rerank_score is None else round(self.rerank_score, 4)}
 
 
 @dataclass
@@ -112,6 +118,11 @@ class ConfidenceReport:
     coverage: float
     verifier: float | None = None
     hedged: bool = False
+    verifier_cost_usd: float = 0.0  # returned per call (the scorer is shared between request threads)
+
+    def as_dict(self) -> dict:
+        return {"score": self.score, "retrieval": self.retrieval, "groundedness": self.groundedness,
+                "coverage": self.coverage, "verifier": self.verifier, "hedged": self.hedged}
 
 
 @dataclass
@@ -131,3 +142,15 @@ class ChatResponse:
     fallback: bool = False
     sources: list[str] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
+    # Follow-up handling (step 2): the question as the pipeline understood it.
+    session_id: str | None = None
+    standalone_query: str | None = None
+    is_followup: bool = False
+    # Final ranked chunks (after reranking), for the UI and retrieval metrics.
+    retrieved: list[dict] = field(default_factory=list)
+    # Why the answer was accepted: confidence components and output-guardrail result.
+    validation: dict = field(default_factory=dict)
+    budget_level: str = "off"
+    # Per-step timeline (see core/trace.py).
+    trace: list[dict] = field(default_factory=list)
+    llm_calls: int = 0

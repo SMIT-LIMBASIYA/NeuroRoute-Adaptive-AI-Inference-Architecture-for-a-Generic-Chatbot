@@ -26,8 +26,10 @@ def content_words(text: str) -> set[str]:
 def _stem(word: str) -> str:
     for suffix in ("ing", "ed", "es", "s"):
         if len(word) > len(suffix) + 2 and word.endswith(suffix):
-            return word[: -len(suffix)]
-    return word
+            word = word[: -len(suffix)]
+            break
+    # "close" / "closes" / "closed" / "closing" all become "clos".
+    return word[:-1] if len(word) > 4 and word.endswith("e") else word
 
 
 def split_sentences(text: str) -> list[str]:

@@ -11,7 +11,7 @@ import time
 from dataclasses import dataclass
 
 from ..core.config import Settings
-from ..steps.step6_logging.logging_store import RequestLogStore
+from ..steps.step7_logging.logging_store import RequestLogStore
 
 
 @dataclass

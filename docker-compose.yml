@@ -2,7 +2,7 @@
 # docker compose up -d   then   curl -X POST localhost:8000/chat -H "content-type: application/json" -d '{"query":"When is the Annual Summit?"}'
 services:
   redis:
-    image: redis:7-alpine
+    image: redis:8  # includes the query engine used by the vector cache (FT.CREATE / FT.SEARCH)
     ports: ["6379:6379"]
 
   qdrant:
