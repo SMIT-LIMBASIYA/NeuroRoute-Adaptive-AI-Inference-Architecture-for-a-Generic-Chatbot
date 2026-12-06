@@ -108,6 +108,33 @@ Yes. Non-members may attend Monthly Workshops for **$15 per session** (subject t
 **Q: Where is NeuroRoute located?**  
 Our headquarters is in **Austin, Texas (420 Innovation Way, Suite 600)**, with regional hubs in **Bengaluru**, **London**, and **Toronto**.
 
+**Q: What is the company's name?**  
+The organization is **NeuroRoute Collective**, operating as **NeuroRoute**.
+
+**Q: What is NeuroRoute's mission?**  
+To make reliable, cost-aware, and transparent AI systems accessible to organizations and practitioners through shared research, hands-on workshops, open reference architectures, and peer mentorship.
+
+**Q: Who leads NeuroRoute?**  
+The Executive Leadership Team is Aarav Mehta (Co-Founder & CEO), Maya Lin (Co-Founder & CTO), Dr. Elena Rostova (Co-Founder & COO), and Marcus Vance (VP of Member Support & Operations).
+
+**Q: What are NeuroRoute's divisions?**  
+NeuroRoute has four core divisions: Engineering & AI Systems, Member Programs & Events, Member Support & Success, and Trust, Legal & Governance.
+
+**Q: What membership types are available?**  
+There are three membership categories: Full Member, Associate Member, and Staff & Operations accounts.
+
+**Q: How much does membership cost?**  
+Full Membership costs $180 per year (or $18 per month) and Associate Membership costs $90 per year (or $9 per month). Verified students, educators and nonprofit staff get a 50% discount, and organizations with 10 or more seats get a 20% group discount.
+
+**Q: What is the difference between Full and Associate membership?**  
+Full Members get free admission to all Monthly Workshops, priority Annual Summit registration, all 18 interest groups, and the priority support queue. Associate Members get portal access, online workshops and orientation sessions, and can upgrade to Full Membership at any time from Account Settings.
+
+**Q: When is NeuroRoute open?**  
+The live support desk is open Monday to Friday, 9:00 to 17:00, and the Member Portal self-service is available 24/7.
+
+**Q: How do I contact NeuroRoute?**  
+Open a ticket in the Member Portal (`Support -> New Ticket`) or email `support@neuroroute.org`. Use `events@neuroroute.org` for the Summit and workshops, `conduct@neuroroute.org` for conduct reports, and `privacy@neuroroute.org` for data requests.
+
 ---
 
 ## 7. Pricing, Scholarships & Engineering Stack

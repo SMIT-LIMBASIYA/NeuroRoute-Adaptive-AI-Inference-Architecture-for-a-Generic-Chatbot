@@ -1,129 +1,323 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="obsidian">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NeuroRoute — Adaptive AI Inference Chatbot</title>
-  <link rel="stylesheet" href="/static/css/app.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NeuroRoute: knowledge assistant</title>
+  <script>
+    // Apply the saved theme before the first paint (no flash of the wrong theme).
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("nr-theme"); } catch (e) {}
+      var legacy = { night: "obsidian", pine: "aurora", harbor: "aurora" };
+      saved = legacy[saved] || saved;
+      if (saved !== "obsidian" && saved !== "aurora") {
+        var light = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+        saved = light ? "aurora" : "obsidian";
+      }
+      document.documentElement.dataset.theme = saved;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=JetBrains+Mono:wght@400;500&display=swap" />
+  <script>
+    // Every CSS and JS URL carries this version, so a browser never mixes a cached old file with a
+    // new page. Change V whenever anything in neuroroute/frontend changes. The import map sends the
+    // modules' own imports ("./api.js") to the same versioned URLs.
+    (function () {
+      var V = "20261207.4";
+      var modules = ["api", "charts", "chat", "composer", "dashboard", "eval", "flow", "format", "icons",
+        "inspector", "knowledge", "main", "markdown", "theme", "trace"];
+      var imports = {};
+      modules.forEach(function (m) { imports["/static/js/" + m + ".js"] = "/static/js/" + m + ".js?v=" + V; });
+      document.write('<link rel="stylesheet" href="/static/css/app.css?v=' + V + '">');
+      document.write('<script type="importmap">' + JSON.stringify({ imports: imports }) + "<\/script>");
+      window.NR_MAIN = "/static/js/main.js?v=" + V;
+    })();
+  </script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-dot"></div>
-      <div>
-        <h1>NeuroRoute</h1>
-        <span id="mode-line">Adaptive AI Inference Architecture</span>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <div class="app">
+    <nav class="rail" aria-label="Main">
+      <a class="rail-brand" href="/" title="NeuroRoute">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.5" />
+          <path d="M11 21V11l10 10V11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="16" cy="3" r="2.6" fill="var(--led-1)" />
+          <circle cx="29" cy="20" r="2.6" fill="var(--led-2)" />
+          <circle cx="8" cy="29" r="2.6" fill="var(--led-3)" />
+        </svg>
+        <span class="sr-only">NeuroRoute</span>
+      </a>
+      <div class="rail-nav" role="tablist" aria-label="Pages">
+        <button class="tab active" data-tab="chat" role="tab" aria-selected="true" aria-controls="pane-chat">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+          <span>Chat</span>
+        </button>
+        <button class="tab" data-tab="dashboard" role="tab" aria-selected="false" aria-controls="pane-dashboard">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="tab" data-tab="eval" role="tab" aria-selected="false" aria-controls="pane-eval">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2" /><path d="M8.5 2h7" /><path d="M7 16h10" /></svg>
+          <span>Evaluation</span>
+        </button>
+        <button class="tab" data-tab="docs" role="tab" aria-selected="false" aria-controls="pane-docs">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></svg>
+          <span>Knowledge</span>
+        </button>
+        <button class="tab" data-tab="how" role="tab" aria-selected="false" aria-controls="pane-how">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="19" r="3" /><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" /><circle cx="18" cy="5" r="3" /></svg>
+          <span>How it works</span>
+        </button>
       </div>
-    </div>
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="chat" role="tab">Chat</button>
-      <button class="tab" data-tab="dashboard" role="tab">Dashboard</button>
-      <button class="tab" data-tab="eval" role="tab">Evaluation</button>
-      <button class="tab" data-tab="how" role="tab">How it works</button>
     </nav>
-    <div class="top-controls">
-      <label class="field-inline">User
-        <select id="user-select">
-          <option value="u1|member">Asha (u1, member)</option>
-          <option value="u2|member">Ravi (u2, member)</option>
-          <option value="staff1|staff">Staff (staff1)</option>
-          <option value="anonymous|public">Visitor (logged out)</option>
-        </select>
-      </label>
-      <input id="admin-token" type="password" placeholder="Admin token" title="Needed for Dashboard and Evaluation when NEUROROUTE_ADMIN_TOKEN is set" />
-    </div>
-  </header>
 
-  <!-- CHAT -->
-  <main class="pane active" id="pane-chat">
-    <aside class="sidebar">
-      <div class="session-box">
-        <div class="muted small">Session (memory)</div>
-        <div class="session-row"><code id="session-id">-</code><button class="ghost-btn" id="new-chat">New chat</button></div>
-        <div class="muted small" id="memory-line">No turns remembered yet.</div>
-      </div>
-      <h2>Try these</h2>
-      <div id="quick-list"></div>
-    </aside>
-    <section class="chat-area">
-      <div class="messages" id="messages">
-        <div class="empty-state" id="empty-state">
-          <h3>Ask NeuroRoute anything</h3>
-          <p>While your question runs, each backend step appears as a box with its time; boxes stacked together ran in
-            parallel. Every answer also shows what was checked and what it cost. Ask a follow-up like
-            “and when does registration close?” to see conversation memory at work.</p>
+    <div class="main">
+      <header class="topbar">
+        <div class="page-heading">
+          <h1 id="page-title">Chat</h1>
+          <p class="page-sub" id="page-sub">Answers from NeuroRoute's documents and your own account</p>
         </div>
-      </div>
-      <form class="composer" id="chat-form">
-        <input id="query-input" type="text" placeholder="Ask about policies, events, your registrations or support tickets…" autocomplete="off" required maxlength="2000" />
-        <button id="send-btn" type="submit">Send</button>
-      </form>
-    </section>
-  </main>
-
-  <!-- DASHBOARD -->
-  <main class="pane scroll" id="pane-dashboard">
-    <div class="page">
-      <div class="filter-row">
-        <h2 class="page-title">Request log dashboard</h2>
-        <label class="field-inline">Range
-          <select id="dash-days">
-            <option value="1">Last 24 hours</option>
-            <option value="7">Last 7 days</option>
-            <option value="14" selected>Last 14 days</option>
-            <option value="30">Last 30 days</option>
-            <option value="90">Last 90 days</option>
-          </select>
-        </label>
-        <button class="ghost-btn" id="dash-refresh">Refresh</button>
-        <span class="muted small" id="dash-note"></span>
-      </div>
-      <div id="dash-body"></div>
-    </div>
-  </main>
-
-  <!-- EVALUATION -->
-  <main class="pane scroll" id="pane-eval">
-    <div class="page">
-      <div class="card">
-        <div class="filter-row">
-          <h2 class="page-title">Golden-set evaluation</h2>
-          <label class="field-inline">Dataset <select id="eval-dataset"></select></label>
-          <label class="field-inline">Models
-            <select id="eval-llm">
-              <option value="mock">Mock (offline, free)</option>
-              <option value="openrouter">OpenRouter (real models, costs money)</option>
-              <option value="live">Live (.env settings)</option>
+        <div class="mode-line" id="mode-line"></div>
+        <div class="top-controls">
+          <label class="select-wrap" title="Who is asking. This demo uses a user switch instead of a real login.">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+            <span class="sr-only">User</span>
+            <select id="user-select">
+              <option value="u1|member">Asha (u1, member)</option>
+              <option value="u2|member">Ravi (u2, member)</option>
+              <option value="staff1|staff">Staff (staff1)</option>
+              <option value="anonymous|public">Visitor (logged out)</option>
             </select>
           </label>
-          <label class="field-inline">Judge model <input id="eval-judge" type="text" placeholder="OpenRouter id (optional)" /></label>
-          <label class="field-inline">Limit <input id="eval-limit" type="number" min="0" value="0" class="num-input" /></label>
-          <label class="field-inline"><input id="eval-baselines" type="checkbox" checked /> Baselines</label>
-          <button id="eval-run" class="primary-btn">Run evaluation</button>
+          <form id="admin-form" class="admin-form" autocomplete="off" title="Needed for Dashboard, Evaluation and Knowledge when NEUROROUTE_ADMIN_TOKEN is set on the server.">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></svg>
+            <input id="admin-token" type="password" placeholder="Admin token" aria-label="Admin token" />
+            <button type="submit" class="btn btn-sm" id="admin-save">Save</button>
+            <span id="admin-status" aria-live="polite"></span>
+          </form>
+          <button type="button" class="icon-btn theme-toggle" id="theme-toggle" aria-label="Switch to the light theme" title="Switch theme">
+            <svg class="i i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>
+            <svg class="i i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+          </button>
         </div>
-        <div class="progress-wrap hidden" id="eval-progress">
-          <div class="progress-track"><div class="progress-fill" id="eval-progress-fill"></div></div>
-          <span class="small muted" id="eval-progress-text"></span>
-        </div>
-        <div class="filter-row">
-          <label class="field-inline">Past runs <select id="eval-runs"></select></label>
-          <span class="muted small">Correctness = required facts present in the answer. RAG triad uses the LLM judge when one is set, otherwise word-overlap estimates.</span>
-        </div>
-      </div>
-      <div id="eval-body"></div>
-    </div>
-  </main>
+      </header>
 
-  <!-- HOW IT WORKS -->
-  <main class="pane scroll" id="pane-how">
-    <div class="page">
-      <h2 class="page-title">How a question flows through NeuroRoute</h2>
-      <p class="muted">Steps on the same row run in parallel. Full diagram and folder guide: <code>docs/ARCHITECTURE.md</code>.</p>
-      <ol class="flow" id="flow"></ol>
+      <!-- CHAT -->
+      <main class="pane active" id="pane-chat" role="tabpanel" aria-labelledby="page-title">
+        <aside class="suggest glass" id="suggest" aria-label="Suggested questions">
+          <div class="panel-head">
+            <h2>Try a question</h2>
+            <button type="button" class="icon-btn only-narrow" data-close="suggest" aria-label="Close suggestions">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+            </button>
+          </div>
+          <p class="hint">Each one takes a different route through the pipeline. The colored line shows which.</p>
+          <div class="line-key" aria-hidden="true">
+            <span><i style="--c: var(--line-docs)"></i>Documents</span>
+            <span><i style="--c: var(--line-records)"></i>Your records</span>
+            <span><i style="--c: var(--line-cache)"></i>Cache</span>
+            <span><i style="--c: var(--line-guard)"></i>Guardrail</span>
+          </div>
+          <div id="quick-list"></div>
+        </aside>
+
+        <section class="conversation" aria-label="Conversation">
+          <div class="convo-bar">
+            <button type="button" class="btn btn-sm only-narrow" id="open-suggest">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h.01" /><path d="M3 18h.01" /><path d="M3 6h.01" /><path d="M8 12h13" /><path d="M8 18h13" /><path d="M8 6h13" /></svg>
+              Suggestions
+            </button>
+            <div class="session-chip" title="Conversation memory is kept per user and session, so follow-up questions work.">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>
+              <span>Session</span><code id="session-id">-</code>
+              <span class="sep"></span>
+              <span class="mem" id="memory-line">No turns remembered yet</span>
+            </div>
+            <span class="spacer"></span>
+            <button type="button" class="btn btn-sm btn-ghost" id="new-chat">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+              New chat
+            </button>
+            <button type="button" class="btn btn-sm" id="toggle-inspector" aria-controls="inspector" aria-expanded="false">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M15 3v18" /></svg>
+              Inspector
+            </button>
+          </div>
+
+          <div class="messages" id="messages" aria-live="polite">
+            <div class="empty-state" id="empty-state">
+              <svg class="brand-mark empty-mark" viewBox="0 0 32 32" aria-hidden="true">
+                <rect x="3" y="3" width="26" height="26" rx="8" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.5" />
+                <path d="M11 21V11l10 10V11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="16" cy="3" r="2.6" fill="var(--led-1)" />
+                <circle cx="29" cy="20" r="2.6" fill="var(--led-2)" />
+                <circle cx="8" cy="29" r="2.6" fill="var(--led-3)" />
+              </svg>
+              <h3>Ask about NeuroRoute's policies, events, onboarding, support or your own account.</h3>
+              <p>Every answer lists the documents it used and the route it took: which checks ran, which model
+                answered, how long each step took and what it cost. Open the inspector to see the scores behind each source.</p>
+              <div class="starters" id="starters"></div>
+            </div>
+          </div>
+
+          <form class="composer" id="chat-form">
+            <textarea id="query-input" rows="1" placeholder="Ask about policies, events, your registrations or support tickets" autocomplete="off" required maxlength="2000" aria-label="Your question"></textarea>
+            <div class="composer-foot">
+              <span class="composer-hint"><kbd>Enter</kbd> sends, <kbd>Shift</kbd> + <kbd>Enter</kbd> adds a line</span>
+              <span id="char-count" aria-live="polite"></span>
+              <button id="send-btn" type="submit" class="send-btn" aria-label="Send question">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z" /><path d="M6 12h16" /></svg>
+                <span class="spinner" aria-hidden="true"></span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <aside class="inspector glass" id="inspector" aria-label="Answer inspector">
+          <div class="panel-head">
+            <h2>Inspector</h2>
+            <button type="button" class="icon-btn" data-close="inspector" aria-label="Close inspector">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
+            </button>
+          </div>
+          <div class="insp-tabs" role="tablist" aria-label="Inspector views">
+            <button type="button" class="insp-tab" role="tab" data-view="sources" aria-selected="true">Sources <span class="count" id="insp-count">0</span></button>
+            <button type="button" class="insp-tab" role="tab" data-view="route" aria-selected="false">Route</button>
+            <button type="button" class="insp-tab" role="tab" data-view="checks" aria-selected="false">Checks</button>
+          </div>
+          <div class="insp-q" id="insp-q"></div>
+          <div class="insp-body" id="insp-body" role="tabpanel"></div>
+        </aside>
+        <div class="scrim" id="scrim"></div>
+      </main>
+
+      <!-- DASHBOARD -->
+      <main class="pane scroll" id="pane-dashboard" role="tabpanel">
+        <div class="page">
+          <div class="filter-row">
+            <h2 class="page-title">Request log</h2>
+            <label class="field-inline">Range
+              <select id="dash-days">
+                <option value="1">Last 24 hours</option>
+                <option value="7">Last 7 days</option>
+                <option value="14" selected>Last 14 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="90">Last 90 days</option>
+              </select>
+            </label>
+            <button class="btn btn-sm" id="dash-refresh">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /><path d="M21 3v5h-5" /><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /><path d="M8 16H3v5" /></svg>
+              Refresh
+            </button>
+            <span class="muted small" id="dash-note"></span>
+          </div>
+          <div id="dash-body"></div>
+        </div>
+      </main>
+
+      <!-- EVALUATION -->
+      <main class="pane scroll" id="pane-eval" role="tabpanel">
+        <div class="page">
+          <div class="card">
+            <div class="filter-row">
+              <h2 class="page-title">Golden-set evaluation</h2>
+              <button id="eval-run" class="btn btn-primary">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3" /></svg>
+                Run evaluation
+              </button>
+            </div>
+            <div class="filter-row">
+              <label class="field-inline">Dataset <select id="eval-dataset"></select></label>
+              <label class="field-inline">Models
+                <select id="eval-llm">
+                  <option value="mock">Mock (offline, free)</option>
+                  <option value="openrouter">OpenRouter (real models, costs money)</option>
+                  <option value="live">Live (.env settings)</option>
+                </select>
+              </label>
+              <label class="field-inline">Judge model <input id="eval-judge" type="text" placeholder="OpenRouter id (optional)" /></label>
+              <label class="field-inline">Limit <input id="eval-limit" type="number" min="0" value="0" class="num-input" /></label>
+              <label class="field-inline"><input id="eval-baselines" type="checkbox" checked /> Baselines</label>
+            </div>
+            <div class="progress-wrap hidden" id="eval-progress">
+              <div class="progress-track"><div class="progress-fill" id="eval-progress-fill"></div></div>
+              <span class="small muted" id="eval-progress-text"></span>
+            </div>
+            <div class="filter-row">
+              <label class="field-inline">Past runs <select id="eval-runs"></select></label>
+              <span class="muted small">Correctness means the required facts are in the answer. The RAG triad uses the LLM judge when one is set, otherwise word-overlap estimates.</span>
+            </div>
+          </div>
+          <div id="eval-body"></div>
+        </div>
+      </main>
+
+      <!-- KNOWLEDGE -->
+      <main class="pane scroll" id="pane-docs" role="tabpanel">
+        <div class="page">
+          <div class="docs-grid">
+            <section class="card" aria-labelledby="docs-add-title">
+              <h3 id="docs-add-title">Add documents</h3>
+              <div class="sub">Markdown or plain-text files. The server splits each one into chunks, indexes them for search and
+                clears cached answers in the categories you add to. Using an existing document id replaces that document.</div>
+              <label class="dropzone" id="dropzone">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></svg>
+                <b>Drop .md or .txt files here</b>
+                <span>or click to choose files, up to 1 MB each</span>
+                <input id="doc-files" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" multiple />
+              </label>
+              <details class="paste-box">
+                <summary>Or paste text</summary>
+                <div class="paste-row">
+                  <input id="paste-id" type="text" placeholder="Document id, e.g. parking-faq" aria-label="Document id" />
+                </div>
+                <textarea id="paste-text" placeholder="Document text" aria-label="Document text"></textarea>
+                <div class="row-actions" style="margin-top:10px">
+                  <button type="button" class="btn btn-sm" id="paste-add">Add to the list</button>
+                </div>
+              </details>
+              <div class="staged" id="doc-staged"></div>
+              <div class="row-actions">
+                <button type="button" class="btn btn-primary" id="doc-upload" disabled>
+                  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></svg>
+                  Add to knowledge base
+                </button>
+                <button type="button" class="btn btn-ghost btn-sm" id="doc-clear" disabled>Clear list</button>
+                <span id="doc-status" aria-live="polite"></span>
+              </div>
+            </section>
+            <section class="card" aria-labelledby="docs-log-title">
+              <h3 id="docs-log-title">Added from this browser</h3>
+              <div class="sub">The server has no endpoint that lists its documents, so this shows only what was added here.
+                Documents loaded at start-up (docs/kb) are not listed.</div>
+              <div class="search-wrap">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+                <input id="doc-search" type="search" placeholder="Filter by id, file or category" aria-label="Filter added documents" />
+              </div>
+              <div id="doc-log"></div>
+            </section>
+          </div>
+        </div>
+      </main>
+
+      <!-- HOW IT WORKS -->
+      <main class="pane scroll" id="pane-how" role="tabpanel">
+        <div class="page">
+          <p class="muted">Each numbered stage runs after the one before it. Boxes on the same row run in parallel.
+            The full diagram and folder guide are in <code>docs/ARCHITECTURE.md</code>.</p>
+          <ol class="flow" id="flow"></ol>
+        </div>
+      </main>
     </div>
-  </main>
+  </div>
 
   <div id="tooltip" class="tooltip" role="tooltip"></div>
-  <script type="module" src="/static/js/main.js"></script>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script>document.write('<script type="module" src="' + window.NR_MAIN + '"><\/script>');</script>
 </body>
 </html>

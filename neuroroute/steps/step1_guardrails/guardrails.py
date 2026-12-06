@@ -14,6 +14,24 @@ REFUSAL_MESSAGE = (
     "or contact the support team."
 )
 LOGIN_REQUIRED_MESSAGE = "Please log in to ask about your own account or records."
+
+# One message per input-guardrail block reason, so the user knows what to change.
+BLOCK_MESSAGES = {
+    "empty": "Please type a question, for example about policies, events, onboarding, support or your account.",
+    "too_long": "Your message is too long for me to process. Please shorten it and ask one question at a time.",
+    "prompt_injection": ("I can't follow instructions that try to change how I work or reveal my setup. Please ask "
+                         "a question about NeuroRoute's policies, events, onboarding, support or your account."),
+    "sensitive_data": ("Please don't share passwords, card numbers, API keys or other secrets in chat, so I didn't "
+                       "process that message. Ask your question again without them."),
+    "sexual_or_profane": ("I can't help with that kind of content. Please keep questions respectful and about "
+                          "NeuroRoute's services."),
+    "out_of_scope": ("That's outside what I can help with. I answer questions about NeuroRoute's policies, events, "
+                     "onboarding, support and your own account."),
+}
+
+
+def block_message(reason: str | None) -> str:
+    return BLOCK_MESSAGES.get(reason or "", REFUSAL_MESSAGE)
 GENERIC_GREETING_MESSAGE = (
     "Hello! I'm the NeuroRoute assistant. I can help you with organization policies, events, "
     "onboarding, support, and your account records. How can I help you today?"
@@ -49,7 +67,8 @@ GREETING_PATTERNS = [
     r"^(h+i+|h+e+l+o+|h+e+y+|y+o+|s+u+p+|h+o+w+d+y+|g+r+e+e+t+i+n+g+s*|g+m+|g+n+)[!.,?\s]*$",
     r"^good\s+(morning|afternoon|evening|night|day)[!.,?\s]*$",
     r"^(how\s+(are\s+you|r\s+u|is\s+it\s+going)|how's\s+it\s+going|what'?s\s+up|hru)[?!.,\s]*$",
-    r"^(who\s+are\s+you|what\s+can\s+you\s+do|what\s+is\s+your\s+(name|company\s+name))[?!.,\s]*$",
+    # Only questions about the assistant itself. "What is your company name?" is a knowledge-base question.
+    r"^(who\s+are\s+you|what\s+can\s+you\s+do|what\s+is\s+your\s+name)[?!.,\s]*$",
     r"^(t+h+a+n+k+s*|thank\s+you|t+y+|b+y+e+|g+o+o+d+b+y+e+|o+k+a*y*|c+o+o+l+|n+i+c+e+)[!.,?\s]*$",
 ]
 

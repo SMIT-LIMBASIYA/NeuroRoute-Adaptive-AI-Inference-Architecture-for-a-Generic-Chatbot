@@ -1,5 +1,15 @@
 # NeuroRoute Organization — Events, Annual Summit & Workshops Guide
 
+## Events at a Glance
+
+NeuroRoute's main events are the Annual Summit (14 March at the City Convention Centre), the Monthly Technical Workshops (first Saturday of each month), and the weekly new-member orientation (Mondays at 18:00).
+- **Annual Summit:** 14 March (next edition 14 March 2027) at the City Convention Centre; doors open 8:30, keynote 9:30, lunch included; registration closes 7 March.
+- **Monthly Workshops:** first Saturday of every month, 10:00 to 13:00, hybrid; free for members, $15 for non-members, 40 seats.
+- **Orientation:** every Monday at 18:00 online for new members.
+- **Cancellations:** full refund 14+ days before an event; later, transfer the ticket until 24 hours before.
+
+---
+
 ## 1. Overview of NeuroRoute Events
 
 NeuroRoute hosts two flagship recurring programs—the **Annual Summit** and **Monthly Technical Workshops**—alongside weekly onboarding orientations and regional community meetups. All events are managed through the Member Portal (`Events` tab), where members can view schedules, check seat availability, register, join waitlists, or manage transfers.
@@ -88,4 +98,25 @@ NeuroRoute hosts two flagship recurring programs—the **Annual Summit** and **M
 
 ### 6.3 Call for Speakers (CFP)
 - Members may submit 30-minute talk or lightning-talk proposals for the Annual Summit up to **60 days before the event** via `events@neuroroute.org`. Accepted speakers receive a complimentary Summit pass and travel stipend up to $500.
+
+---
+
+## 7. Events FAQ
+
+- **When and where is the Annual Summit, and when do doors open?** The Summit is on 14 March (next edition 14 March 2027) at the City Convention Centre, 400 Congress Ave, Downtown; doors open at 8:30 and the opening keynote starts at 9:30.
+- **What is the Summit day schedule?** Morning technical tracks run 10:45 to 12:30, lunch 12:30 to 13:45, afternoon panels 13:45 to 17:00, and the closing reception 17:00 to 18:30.
+- **When does Summit registration close?** Registration closes on 7 March at 23:59, seven days before the Summit.
+- **Is lunch included at the Summit?** Lunch is included for all registered attendees from 12:30 to 13:45, and dietary options are labeled at the buffet.
+- **How do I get to the Summit venue?** The City Convention Centre is two blocks from Downtown Central Station on Metro Lines 1 and 3.
+- **Is the Summit accessible?** Yes: elevators reach every auditorium, front-row seating is reserved, the Main Auditorium has live captioning, and Level 2 has a quiet sensory room.
+- **Who gives the 2027 Summit keynote?** Maya Lin, Co-Founder & CTO, gives the opening keynote at 9:30.
+- **When are the monthly workshops?** Workshops run on the first Saturday of every month from 10:00 to 13:00, live in the Austin Hub Training Room and streamed online.
+- **How much do workshops cost?** Workshops are free for Full and Associate members and cost $15 per workshop for non-members.
+- **How many seats does a workshop have?** Each workshop is limited to forty (40) seats; extra registrations go on the waitlist.
+- **What do I need to bring to a workshop?** A laptop with Python 3.10 or newer, or use the cloud sandbox link sent 48 hours before the workshop.
+- **How do I check which events I am registered for?** Log in and ask the chatbot "Which events am I registered for?" or open `Events -> My Registrations` in the portal.
+- **What happens if I am waitlisted?** You are notified and promoted automatically if a confirmed attendee cancels or transfers; you are not charged if no seat opens.
+- **Can I cancel an event registration?** Cancel 14 or more days before the event for a full refund within 10 working days; within 14 days you can transfer the ticket until 24 hours before.
+- **What is the no-show policy?** Missing two free workshops in 6 months without cancelling 24 hours ahead can mean waitlist-only priority the following month.
+- **How can I speak at the Summit?** Submit a talk proposal to `events@neuroroute.org` up to 60 days before the event; accepted speakers get a free pass and up to $500 travel stipend.
 

@@ -1,5 +1,15 @@
 # NeuroRoute Organization — Member Support, SLAs & Troubleshooting Guide
 
+## Support at a Glance
+
+NeuroRoute Member Support is open Monday to Friday, 9:00 to 17:00, and tickets usually get a first reply within one working day.
+- **Contact:** open a ticket in the Member Portal (`Support → New Ticket`) or email `support@neuroroute.org`.
+- **Self-service:** the portal and the NeuroRoute chatbot are available 24/7; weekend tickets are queued for Monday 9:00.
+- **Ticket status:** ask the chatbot "What is the status of my support tickets?".
+- **Urgent issues:** P1 problems such as an account lockout before a live workshop get a first reply within 2 business hours.
+
+---
+
 ## 1. Support Desk Hours & Availability (`support-contact`)
 
 The **NeuroRoute Member Support Team** is led by Marcus Vance (VP of Member Support & Operations) and operates across our Austin, London, and Bengaluru hubs.
@@ -50,6 +60,19 @@ The **NeuroRoute Member Support Team** is led by Marcus Vance (VP of Member Supp
 
 ### 4.3 Membership Pause & Billing
 - Remember to submit pause requests at least **7 days before** the pause start date. No fees are charged while paused, for up to 3 months per calendar year.
+
+### 4.4 Support FAQ
+- **When is the support desk open?** Live support is open Monday to Friday, 9:00 to 17:00 (hub local business hours); the portal and chatbot are available 24/7.
+- **How fast will support reply?** Support tickets usually receive a first reply within one working day; urgent P1 issues get a first reply within 2 business hours.
+- **Who leads member support?** The Member Support Team is led by Marcus Vance, VP of Member Support & Operations, across the Austin, London and Bengaluru hubs.
+- **How do I open a support ticket?** Log in to the Member Portal, go to `Support → New Ticket`, pick a category and include any relevant IDs.
+- **What should I never put in a ticket or chat?** Never include passwords, full card numbers or API keys in ticket text or chat messages.
+- **What do the ticket statuses mean?** `open` means a specialist is working on it, `pending_member` means support is waiting for your reply, and `closed` means it is resolved.
+- **Can I reopen a closed ticket?** A closed ticket can be reopened within 14 days if the issue comes back.
+- **What happens to tickets sent on the weekend?** Non-urgent weekend tickets are queued for Monday morning at 9:00.
+- **Who helps on event days?** On Summit day and workshop Saturdays, the Event Operations Desk monitors `events@neuroroute.org` and in-portal live chat.
+- **My account is locked. What should I do?** Wait 15 minutes for the automatic unlock, or use Forgot Password on the login page.
+- **My activation link expired. What now?** Activation links expire after 72 hours; request a new one from `support@neuroroute.org`.
 
 ---
 

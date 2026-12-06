@@ -32,6 +32,9 @@ REASONING_MARKERS = (
 MIXED_KNOWLEDGE_PATTERNS = [re.compile(p, re.I) for p in (
     r"\bpolic(y|ies)\b", r"\brules?\b", r"\ballowed\b", r"\beligib", r"\bdeadline\b", r"\brequirements?\b",
     r"\bprocess\b", r"\bcan i\b", r"\bwhat happens\b",
+    # How-to and change requests about a record: "how do I change my email?" needs the KB's steps,
+    # not just the current value.
+    r"\bhow (do|can|should) i\b", r"\b(change|update|edit|correct|delete|remove|reset)\s+my\b",
 )]
 RISK_TERMS = (
     "legal", "lawsuit", "appeal", "disciplinary", "harassment", "complaint", "medical", "injury", "refund",

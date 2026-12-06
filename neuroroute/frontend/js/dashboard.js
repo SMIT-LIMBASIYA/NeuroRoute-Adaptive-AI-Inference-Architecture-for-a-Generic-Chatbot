@@ -1,7 +1,7 @@
 // Dashboard tab: aggregates from request_logs (cost/day, request mix, escalation, cache hits,
 // reasoning tokens per call, time per step) and the daily budget.
 import { api } from "./api.js";
-import { el, fmt } from "./format.js";
+import { el, fmt, errorBox, emptyBox, skeleton, adminError } from "./format.js";
 import { columnChart, hbarChart, lineChart, segmentedBar, meter, SERIES } from "./charts.js";
 
 const $ = (id) => document.getElementById(id);
@@ -27,31 +27,33 @@ function budgetCard(b) {
 }
 
 function perDayTable(rows) {
-  return el("table", { class: "data" },
+  return el("div", { class: "table-wrap" }, el("table", { class: "data" },
     el("thead", {}, el("tr", {}, ...["Day", "Requests", "Cost", "Cache hit rate", "Escalation rate", "Avg latency"].map((h, i) =>
       el("th", { class: i ? "num" : "", text: h })))),
     el("tbody", {}, rows.map((d) => el("tr", {},
       el("td", { text: d.day }), el("td", { class: "num", text: fmt.int(d.requests) }), el("td", { class: "num", text: fmt.usd(d.cost_usd) }),
       el("td", { class: "num", text: fmt.pct(d.cache_hit_rate, 1) }), el("td", { class: "num", text: fmt.pct(d.escalation_rate, 1) }),
-      el("td", { class: "num", text: fmt.ms(d.avg_latency_ms) })))));
+      el("td", { class: "num", text: fmt.ms(d.avg_latency_ms) }))))));
 }
 
 export async function loadDashboard() {
   const body = $("dash-body");
   const days = $("dash-days").value;
   $("dash-note").textContent = "Loading…";
+  if (!body.querySelector(".tiles")) body.replaceChildren(skeleton());
   let d;
   try {
     d = await api.get(`/dashboard?days=${days}`);
   } catch (err) {
     $("dash-note").textContent = "";
-    body.replaceChildren(el("div", { class: "error-box", text: err.status === 403 ? `${err.message}. Enter the admin token at the top right.` : err.message }));
+    body.replaceChildren(errorBox(adminError(err)));
     return;
   }
   $("dash-note").textContent = `Updated ${new Date().toLocaleTimeString()}`;
   const t = d.totals;
   if (!t.requests) {
-    body.replaceChildren(budgetCard(d.budget), el("div", { class: "empty", text: "No requests in this range yet. Ask something in the Chat tab." }));
+    body.replaceChildren(budgetCard(d.budget),
+      emptyBox("No requests in this range yet", "Ask something in the Chat tab, then refresh.", "messageSquare"));
     return;
   }
   const mix = d.tier_mix;
@@ -65,7 +67,7 @@ export async function loadDashboard() {
       tile("Escalation rate", fmt.pct(t.escalation_rate, 1), "of requests answered by a model"),
       tile("p95 latency", fmt.ms(t.p95_latency_ms), `p50 ${fmt.ms(t.p50_latency_ms)}`),
       tile("Reasoning tokens / call", fmt.num(t.reasoning_tokens_per_call, 1), `output ${fmt.num(t.output_tokens_per_call, 1)} / call`),
-      tile("Model calls / request", fmt.num(t.llm_calls_per_request, 2), `${t.feedback_up} 👍 · ${t.feedback_down} 👎`)),
+      tile("Model calls / request", fmt.num(t.llm_calls_per_request, 2), `feedback: ${t.feedback_up} helpful, ${t.feedback_down} not helpful`)),
     budgetCard(d.budget),
     el("div", { class: "grid-2" },
       card("Cost per day", "LLM + guardrail-decision spend, USD",

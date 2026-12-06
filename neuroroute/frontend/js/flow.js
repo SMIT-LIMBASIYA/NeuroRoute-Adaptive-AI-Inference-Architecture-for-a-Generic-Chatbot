@@ -3,6 +3,7 @@
 // lane ran one after the other. Drawn live while /chat/stream runs, then again for the final answer.
 import { el, fmt, statusDot, bindTip } from "./format.js";
 import { detailRows } from "./trace.js";
+import { icon } from "./icons.js";
 
 const EPS = 0.005; // ms; the server rounds start offsets to 0.01 ms
 const STAGE_MS = 280; // replay speed per stage
@@ -41,7 +42,7 @@ export function stepSummary(s) {
     case "output_guardrail": return d.passed === false ? `failed: ${d.reason}` : "passed";
     case "cache_write": return d.skipped ? `skipped: ${d.skipped[0]}` : `stored · TTL ${fmt.int(d.ttl_seconds)} s`;
     case "memory_save": return "turn saved for follow-ups";
-    case "fallback": return `tried ${(d.tried || []).join(" → ")}`;
+    case "fallback": return `${(d.reason || "no answer").replace(/_/g, " ")} · tried ${(d.tried || []).join(" → ") || "none"}`;
     default: return "";
   }
 }
@@ -102,7 +103,7 @@ export function renderFlow(steps, seen = null) {
     if (i) items.push(el("span", { class: "fl-arrow", "aria-hidden": "true", text: "→" }));
     const parallel = stage.lanes.length > 1;
     items.push(el("div", { class: `fl-stage${parallel ? " parallel" : ""}` },
-      parallel ? el("div", { class: "fl-par", text: "∥ in parallel" }) : null,
+      parallel ? el("div", { class: "fl-par", text: "In parallel" }) : null,
       stage.lanes.map((lane) => el("div", { class: "fl-lane" },
         lane.steps.flatMap((s, j) => [j ? el("span", { class: "fl-arrow inline", "aria-hidden": "true", text: "→" }) : null, node(s, seen)])))));
   });
@@ -113,9 +114,14 @@ function headline(steps, totalMs) {
   const done = steps.filter((s) => !isRunning(s));
   const total = totalMs ?? Math.max(0, ...done.map((s) => s.start_ms + s.ms));
   const slowest = done.reduce((a, s) => (!a || s.ms > a.ms ? s : a), null);
-  const parts = [`${done.length} step${done.length === 1 ? "" : "s"}`, `total ${fmt.ms(total)}`];
-  if (slowest && total > 0) parts.push(`slowest: ${slowest.label} ${fmt.ms(slowest.ms)} (${Math.round((slowest.ms / total) * 100)}%)`);
-  return parts.join(" · ");
+  const stat = (value, label) => el("span", {}, el("b", { text: value }), ` ${label}`);
+  return el("div", { class: "fl-stats" },
+    stat(String(done.length), done.length === 1 ? "step" : "steps"),
+    stat(fmt.ms(total), "total"),
+    slowest && total > 0
+      ? el("span", {}, "slowest: ", el("b", { text: slowest.label }),
+        ` ${fmt.ms(slowest.ms)} (${Math.round((slowest.ms / total) * 100)}%)`)
+      : null);
 }
 
 // Reveal the flow stage by stage (the real run is often too fast to watch).
@@ -138,13 +144,14 @@ function play(flow) {
 export function flowCard(resp, { animate = false } = {}) {
   const steps = resp.trace || [];
   const flow = renderFlow(steps);
-  const replay = el("button", { class: "ghost-btn", type: "button", text: "▶ Replay", title: "Play the steps again, stage by stage" });
+  const replay = el("button", { class: "btn btn-sm", type: "button", title: "Play the steps again, stage by stage" },
+    icon("refresh"), "Replay");
   replay.addEventListener("click", () => play(flow));
   if (animate) requestAnimationFrame(() => play(flow));
   return el("div", { class: "fl-card" },
     el("div", { class: "fl-top" },
-      el("span", { class: "section-label", text: "How this answer was made" }),
-      el("span", { class: "small muted", text: headline(steps, resp.latency_ms) }),
+      el("span", { class: "section-label", text: "Route this answer took" }),
+      headline(steps, resp.latency_ms),
       replay),
     flow);
 }
@@ -160,7 +167,7 @@ export function createLiveFlow() {
     el("div", { class: "fl-top" }, el("span", { class: "section-label", text: "Working on it" }), status), body);
   const timer = setInterval(() => {
     const done = [...steps.values()].filter((s) => !isRunning(s)).length;
-    status.textContent = `${fmt.ms(performance.now() - t0)} so far · ${done} step${done === 1 ? "" : "s"} done`;
+    status.textContent = `${fmt.ms(performance.now() - t0)} so far, ${done} step${done === 1 ? "" : "s"} done`;
     body.querySelectorAll(".fl-time[data-since]").forEach((n) => {
       n.textContent = `running ${fmt.ms(performance.now() - Number(n.dataset.since))}`;
     });
