@@ -1,5 +1,15 @@
 # NeuroRoute Organization — Code of Conduct, Complaints, Appeals & Legal Compliance
 
+## Conduct & Appeals at a Glance
+
+The NeuroRoute Code of Conduct prohibits harassment, discrimination, abusive language and retaliation at every event and in every community channel.
+- **Report:** email `conduct@neuroroute.org` or speak to an Event Safety Officer (blue Safety Team lanyard); reports are acknowledged within 24 hours.
+- **Review:** the Conduct Committee reviews complaints within five working days.
+- **Outcomes:** a written warning, a 30 to 90 day suspension, or revocation of membership.
+- **Appeal:** once, in writing, within 30 days to `appeals@neuroroute.org`; the Independent Appeals Panel decides within 10 working days, and that decision is final.
+
+---
+
 ## 1. Code of Conduct (`policy-conduct`)
 
 NeuroRoute is committed to providing a welcoming, respectful, and harassment-free experience for all members, staff, speakers, and public guests—across the Member Portal, online orientations, Monthly Workshops, the Annual Summit, and all community channels.
@@ -61,3 +71,18 @@ Depending on the severity and findings, the Conduct Committee may issue:
 
 ### 4.3 Security & Responsible Disclosure
 - If you discover a security vulnerability in the Member Portal or NeuroRoute API, report it responsibly to `security@neuroroute.org` before public disclosure. Do not access, modify, or exfiltrate other users' records while testing.
+
+---
+
+## 5. Conduct, Appeals & Legal FAQ
+
+- **What does the Code of Conduct prohibit?** It prohibits harassment, intimidation, discrimination, abusive or derogatory language, and retaliation against anyone who reports a concern.
+- **Where does the Code of Conduct apply?** It applies across the Member Portal, online orientations, Monthly Workshops, the Annual Summit, and all community channels.
+- **How do I report a conduct incident?** Email `conduct@neuroroute.org`, or at events speak to an Event Safety Officer wearing a blue Safety Team lanyard.
+- **Can I report anonymously?** Anonymous reports are accepted, though contact details help the committee follow up.
+- **How long does a conduct review take?** Reports are acknowledged within 24 hours and reviewed by the Conduct Committee within five working days.
+- **What are the possible outcomes of a complaint?** A formal written warning, a temporary suspension of 30 to 90 days, or permanent revocation of membership.
+- **How do I appeal a conduct decision?** Send one written appeal to `appeals@neuroroute.org` within 30 days of the decision notice.
+- **Who reviews appeals and how long does it take?** An Independent Appeals Panel issues a written final decision within ten working days.
+- **Is the chatbot's answer legal advice?** Answers are for informational purposes only; for legal matters contact `legal@neuroroute.org` or a qualified professional.
+- **How do I report a security vulnerability?** Report it responsibly to `security@neuroroute.org` before any public disclosure.

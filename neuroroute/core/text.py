@@ -11,12 +11,16 @@ STOPWORDS = frozenset(
     do does did doing have has had having i me my mine we our you your he she it its they them their this that
     these those what which who whom whose when where why how can could should would will shall may might must
     not no yes so than too very just about into over under again further once here there all any both each few
-    more most other some such only own same s t don now please tell know want need get give am also""".split()
+    more most other some such only own same s t don now please tell know want need get give am also
+    isn aren wasn weren doesn didn hasn haven hadn won wouldn couldn shouldn
+    explain describe summarize summarise list show outline detail details""".split()
 )
 
 
 def tokenize(text: str) -> list[str]:
-    return _WORD.findall(text.lower())
+    # Contractions and possessives keep their base word: "what's" -> "what", "team's" -> "team",
+    # "don't" -> "don" (a stopword). Otherwise "team's" never matches "team".
+    return [w.split("'", 1)[0] for w in _WORD.findall(text.lower())]
 
 
 def content_words(text: str) -> set[str]:
@@ -24,6 +28,8 @@ def content_words(text: str) -> set[str]:
 
 
 def _stem(word: str) -> str:
+    if len(word) > 4 and word.endswith("ies"):
+        return word[:-3] + "y"  # "policies" -> "policy", "categories" -> "category"
     for suffix in ("ing", "ed", "es", "s"):
         if len(word) > len(suffix) + 2 and word.endswith(suffix):
             word = word[: -len(suffix)]

@@ -28,9 +28,9 @@ from .steps.step1_guardrails.decisions import DecisionClient
 from .steps.step1_guardrails.guardrails import (
     GENERIC_GREETING_MESSAGE,
     LOGIN_REQUIRED_MESSAGE,
-    REFUSAL_MESSAGE,
     InputGuardrail,
     OutputGuardrail,
+    block_message,
     context_from_chunks,
 )
 from .steps.step2_memory import (
@@ -53,6 +53,7 @@ from .steps.step5_inference.llm import LLMClient
 from .steps.step5_inference.prompts import STATIC_SYSTEM_PROMPT, build_user_message
 from .steps.step5_inference.tiers import TierSelector
 from .steps.step6_verification.confidence import ConfidenceScorer
+from .steps.step6_verification.fallback import choose_fallback, fallback_message
 from .steps.step7_logging.logging_store import RequestLog, RequestLogStore
 
 RATE_LIMITED_MESSAGE = "You're sending messages very quickly. Please wait a minute and try again."
@@ -184,7 +185,7 @@ class NeuroRoute:
                                          "personal_info": guard.has_personal_info}
         if not guard.passed:
             log.block_reason = guard.reason
-            message = RATE_LIMITED_MESSAGE if guard.reason == "rate_limited" else REFUSAL_MESSAGE
+            message = RATE_LIMITED_MESSAGE if guard.reason == "rate_limited" else block_message(guard.reason)
             reason = "rate_limited" if guard.reason == "rate_limited" else f"input_guardrail:{guard.reason}"
             return finish(ChatResponse(request.request_id, message, Route.BLOCKED, "general", blocked=True,
                                        reasons=[reason]))
@@ -483,15 +484,22 @@ class NeuroRoute:
                 out.allow_cache if out is not None else False,
             )
 
-        # Safe fallback once escalations are exhausted.
-        tracer.add("fallback", "Safe fallback answer", WARN, tried=tried)
-        fallback = (f"I'm not confident I can answer that correctly. Please contact {self.settings.support_contact} "
-                    "and they will help you.")
+        # Safe fallback once escalations are exhausted, with a message for the reason it failed.
+        budget_capped = (ceiling is not None and bool(tried) and len(tried) <= th.max_escalations
+                         and self.selector.escalate(tried) is not None)
+        reason = choose_fallback(
+            outcomes=[a.get("outcome", "") for a in attempts], report=last_report, question=coverage_question,
+            context=ctx.context, personal=decision.is_personal,
+            no_records=bool(ctx.sql_results) and not any(r.rows for r in ctx.sql_results),
+            risky=decision.risky, budget_capped=budget_capped)
+        tracer.add("fallback", "Safe fallback answer", WARN, tried=tried, reason=reason)
+        validation = self._validation(last_report, last_out, attempts)
+        validation["fallback"] = {"reason": reason}
         return (
-            ChatResponse(request.request_id, fallback, decision.route, decision.category,
-                         tier=tried[-1] if tried else None, tier_path=tried, confidence=best_conf,
-                         escalations=max(0, len(tried) - 1), fallback=True, reasons=reasons + ["fallback"],
-                         validation=self._validation(last_report, last_out, attempts)),
+            ChatResponse(request.request_id, fallback_message(reason, self.settings.support_contact), decision.route,
+                         decision.category, tier=tried[-1] if tried else None, tier_path=tried, confidence=best_conf,
+                         escalations=max(0, len(tried) - 1), fallback=True,
+                         reasons=reasons + ["fallback", f"fallback:{reason}"], validation=validation),
             False,
         )
 

@@ -1,5 +1,15 @@
 # NeuroRoute Organization — New Member & Staff Onboarding Guide
 
+## Onboarding at a Glance
+
+New members get started in four steps: activate the account, complete the profile, join orientation, and explore events.
+- **Activate:** use the activation link in the welcome email; check spam after 15 minutes.
+- **Profile:** in the first week, complete your profile and choose from 18 interest groups.
+- **Orientation:** every Monday at 18:00 online, 45 minutes, no pre-registration needed.
+- **First 30 days:** register for a Monthly Workshop, join the Peer Mentorship Program, and note the Annual Summit on 14 March.
+
+---
+
 ## 1. Welcome to NeuroRoute (`onboarding-start`)
 
 Welcome to NeuroRoute! Whether you are joining as a Full Member, Associate Member, or new staff contributor, this guide walks you through your account setup, weekly orientation sessions, community interest groups, and your first 30 days in the organization.
@@ -66,3 +76,18 @@ Welcome to NeuroRoute! Whether you are joining as a Full Member, Associate Membe
 ## 5. Staff & Instructor Onboarding (Additional Steps)
 - New staff and workshop instructors receive `staff` role permissions in the Member Portal, unlocking internal escalation runbooks and incident procedures.
 - Staff members must complete a 30-minute **Privacy & Guardrail Training** during Week 1 covering parameterized SQL boundaries, PII handling, and ticket escalation SLAs before handling member support queues.
+
+---
+
+## 6. Onboarding FAQ
+
+- **What should a new member do first?** Activate your Member Portal account with the link in the welcome email, then complete your profile and choose interest groups during your first week.
+- **I did not get the welcome email. What should I do?** Wait 15 minutes, check your spam folder, then ask `support@neuroroute.org` for a fresh activation link.
+- **Should I turn on two-factor authentication?** Two-factor authentication is recommended for all accounts and is set up during activation.
+- **How many interest groups are there?** There are 18 member-led interest groups, including Adaptive Inference & Routing, Vector Databases and Evaluation & Benchmarks.
+- **When is new-member orientation?** Orientation runs every Monday at 18:00 online in the Member Portal video room and lasts 45 minutes (25-minute walkthrough plus 20-minute Q&A).
+- **Do I need to register for orientation?** No pre-registration is needed; any active member can drop in on any Monday at 18:00.
+- **I missed orientation. Is there a recording?** A recorded walkthrough and slide deck are pinned in `Onboarding -> Resources` in the Member Portal.
+- **How do I get a mentor?** Sign up for the Peer Mentorship Program in `Community -> Mentorship` to be paired with a senior member or engineering lead for your first 90 days.
+- **How do I check my membership type or join date?** Open `Account -> Profile`, or log in and ask the chatbot "What are my account details?".
+- **What training do new staff complete?** New staff complete a 30-minute Privacy & Guardrail Training during their first week before handling member support queues.

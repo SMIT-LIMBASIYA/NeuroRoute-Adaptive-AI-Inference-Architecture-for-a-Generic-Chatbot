@@ -1,4 +1,5 @@
 // Small DOM + number helpers. All text goes in through textContent (labels are untrusted data).
+import { icon } from "./icons.js";
 
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -82,6 +83,57 @@ export function moveTip(evt) {
 }
 
 export function hideTip() { tooltip().style.display = "none"; }
+
+// Shared states for pages: error (what went wrong and what to do), empty, and loading.
+export function errorBox(message) {
+  return el("div", { class: "error-box", role: "alert" }, icon("alert"), el("div", { class: "grow", text: message }));
+}
+
+export function emptyBox(title, text, iconName = "info") {
+  return el("div", { class: "empty-box" }, icon(iconName), el("b", { text: title }), el("span", { text }));
+}
+
+export function skeleton({ tiles = 8, cards = 2 } = {}) {
+  return el("div", { style: "display:flex;flex-direction:column;gap:16px", "aria-busy": "true", "aria-label": "Loading" },
+    el("div", { class: "tiles" }, Array.from({ length: tiles }, () => el("div", { class: "skel skel-tile" }))),
+    el("div", { class: "grid-2" }, Array.from({ length: cards }, () => el("div", { class: "skel skel-card" }))));
+}
+
+/** The message for a failed admin-only request. */
+export function adminError(err) {
+  if (err.status === 403) {
+    return /NEUROROUTE_ADMIN_TOKEN/.test(err.message)
+      ? "This server has no admin token set. Add NEUROROUTE_ADMIN_TOKEN to .env and restart it."
+      : "This page needs the admin token. Enter it at the top right and press Save.";
+  }
+  return `The server did not answer: ${err.message}`;
+}
+
+// A short confirmation at the bottom of the screen ("Answer copied").
+let toastTimer = null;
+export function toast(text, iconNode = null) {
+  const node = document.getElementById("toast");
+  node.replaceChildren(...(iconNode ? [iconNode] : []), document.createTextNode(text));
+  node.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.remove("show"), 1800);
+}
+
+/** Copy text to the clipboard. Falls back to a hidden textarea where the async clipboard API
+ *  is missing or blocked (plain http on another host, some embedded browsers). */
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch (_) { /* fall back below */ }
+  const area = el("textarea", { readonly: true, "aria-hidden": "true", style: "position:fixed;top:0;left:-9999px;opacity:0" });
+  area.value = text;
+  document.body.appendChild(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  if (!ok) throw new Error("copy blocked");
+}
 
 export function bindTip(node, title, rows) {
   node.addEventListener("mouseenter", (e) => showTip(e, title, typeof rows === "function" ? rows() : rows));

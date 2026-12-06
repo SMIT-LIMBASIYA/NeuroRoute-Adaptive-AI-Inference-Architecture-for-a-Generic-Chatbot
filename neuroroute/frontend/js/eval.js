@@ -1,7 +1,7 @@
 // Evaluation tab: start a golden-set run, follow its progress, and show the report:
 // correctness, retrieval before/after reranking, RAG triad, latency, cost, baselines, per question.
 import { api } from "./api.js";
-import { el, fmt, statusDot } from "./format.js";
+import { el, fmt, statusDot, errorBox, emptyBox, skeleton, adminError } from "./format.js";
 import { groupedColumns, hbarChart, meter, SERIES } from "./charts.js";
 import { renderChecks, renderTimeline } from "./trace.js";
 import { tile } from "./dashboard.js";
@@ -14,9 +14,9 @@ function card(title, sub, ...content) {
 }
 
 function table(headers, rows) {
-  return el("table", { class: "data" },
+  return el("div", { class: "table-wrap" }, el("table", { class: "data" },
     el("thead", {}, el("tr", {}, headers.map((h, i) => el("th", { class: i ? "num" : "", text: h })))),
-    el("tbody", {}, rows));
+    el("tbody", {}, rows)));
 }
 
 function systemsTable(summary, k) {
@@ -76,9 +76,9 @@ function itemsTable(items, k) {
     });
     tbody.appendChild(row);
   }
-  return el("table", { class: "data" },
+  return el("div", { class: "table-wrap" }, el("table", { class: "data" },
     el("thead", {}, el("tr", {}, ["ID", "Type", "Route", "Correct", "Latency", "Cost", "Question"].map((h, i) =>
-      el("th", { class: i >= 3 && i <= 5 ? "num" : "", text: h })))), tbody);
+      el("th", { class: i >= 3 && i <= 5 ? "num" : "", text: h })))), tbody));
 }
 
 function renderReport(r) {
@@ -120,14 +120,15 @@ function renderReport(r) {
 
 async function loadRuns(selectId) {
   let runs = [];
+  if (!$("eval-body").querySelector(".tiles")) $("eval-body").replaceChildren(skeleton({ tiles: 8, cards: 2 }));
   try { runs = (await api.get("/eval/runs")).runs; } catch (err) {
-    $("eval-body").replaceChildren(el("div", { class: "error-box", text: err.status === 403 ? `${err.message}. Enter the admin token at the top right.` : err.message }));
+    $("eval-body").replaceChildren(errorBox(adminError(err)));
     return;
   }
   const sel = $("eval-runs");
   sel.replaceChildren(...runs.map((r) => el("option", { value: r.run_id, text: `${fmt.date(r.created_at)} · ${r.llm} · ${r.items} q · ${fmt.pct(r.correctness, 0)} correct` })));
   if (!runs.length) {
-    $("eval-body").replaceChildren(el("div", { class: "empty", text: "No evaluation runs yet. Press “Run evaluation” (Mock is free and takes a few seconds)." }));
+    $("eval-body").replaceChildren(emptyBox("No evaluation runs yet", "Press Run evaluation. Mock models are free and finish in a few seconds.", "listChecks"));
     return;
   }
   sel.value = selectId || runs[0].run_id;
@@ -136,7 +137,7 @@ async function loadRuns(selectId) {
 
 async function showRun(runId) {
   try { renderReport(await api.get(`/eval/runs/${runId}`)); } catch (err) {
-    $("eval-body").replaceChildren(el("div", { class: "error-box", text: err.message }));
+    $("eval-body").replaceChildren(errorBox(adminError(err)));
   }
 }
 

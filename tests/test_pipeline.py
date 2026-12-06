@@ -61,6 +61,40 @@ class PipelineTests(unittest.TestCase):
         r = ask(self.nr, "Which events am I registered for?", BEN)
         self.assertNotIn("Annual Summit", r.answer)
 
+    def test_simple_profile_questions_answer_from_the_users_record(self):
+        for q in ("What is my name?", "what's my name", "Who am I?"):
+            r = ask(self.nr, q, ASHA)
+            self.assertEqual(r.route, Route.SQL, q)
+            self.assertEqual(r.answer, "Your name is Asha Patel.", q)
+            self.assertEqual(r.llm_calls, 0, q)
+        self.assertEqual(ask(self.nr, "What is my name?", BEN).answer, "Your name is Ravi Shah.")
+        self.assertEqual(ask(self.nr, "What is my email?", ASHA).answer, "Your email address is asha@example.org.")
+        self.assertIn("full", ask(self.nr, "What is my membership plan?", ASHA).answer)
+        both = ask(self.nr, "What is my name and email?", ASHA).answer
+        self.assertIn("Asha Patel", both)
+        self.assertIn("asha@example.org", both)
+        self.assertTrue(ask(self.nr, "What is my name?").blocked)  # logged out: login required
+        self.assertEqual(len(self.nr.cache), 0)
+
+    def test_company_name_questions_are_answered(self):
+        for q in ("What is company name?", "what is the company name?", "What is the name of the organization?",
+                  "What is your company name?"):
+            r = ask(self.nr, q)
+            self.assertFalse(r.fallback, q)
+            self.assertIn("NeuroRoute Collective", r.answer, q)
+
+    def test_policy_overview_questions_are_answered(self):
+        for full_kb in (False, True):
+            nr = build_offline(Settings(), full_kb=full_kb)
+            try:
+                for q in ("explain top-5 policy", "Explain the top 5 policies", "What are the main member policies?"):
+                    r = ask(nr, q)
+                    self.assertFalse(r.fallback, (full_kb, q, r.reasons))
+                    self.assertIn("Membership Pause", r.answer, (full_kb, q))
+                    self.assertIn("Code of Conduct", r.answer, (full_kb, q))
+            finally:
+                nr.close()
+
     def test_staff_documents_hidden_from_public(self):
         chunks = self.nr.retriever.search("escalate unresolved complaints operations manager", 5, ["public"])
         self.assertTrue(all(c.visibility == "public" for c in chunks))

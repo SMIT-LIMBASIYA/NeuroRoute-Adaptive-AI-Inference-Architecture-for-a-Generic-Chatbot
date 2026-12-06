@@ -26,6 +26,22 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(self.jev.decide("My registration: what is the refund policy?").route, Route.AGENTIC)
         self.assertEqual(self.jev.decide("What is the status of my support tickets?").route, Route.SQL)
 
+    def test_profile_questions_read_the_users_record(self):
+        # "what is my X" used to score one personal signal against one knowledge signal and go to the KB.
+        for q in ("What is my name?", "what's my name", "Who am I?", "tell me my name", "What is my email?",
+                  "what is my email address?", "What is my membership plan?", "what is my name and email?"):
+            d = self.jev.decide(q)
+            self.assertEqual(d.route, Route.SQL, q)
+            self.assertTrue(d.is_personal, q)
+
+    def test_how_to_questions_about_my_record_also_need_the_kb(self):
+        for q in ("How do I change my email?", "I want to update my name", "How can I change my name?"):
+            self.assertEqual(self.jev.decide(q).route, Route.AGENTIC, q)
+
+    def test_mentioning_my_name_is_not_a_name_lookup(self):
+        self.assertEqual(self.jev.decide("My name is Smit, when is the Annual Summit?").route, Route.RAG)
+        self.assertFalse(SQLTool(create_demo_database()).has_intent("who am i supposed to contact about refunds"))
+
     def test_risk_and_complexity(self):
         d = self.jev.decide("Explain how I can appeal a disciplinary decision and compare the options")
         self.assertTrue(d.risky)

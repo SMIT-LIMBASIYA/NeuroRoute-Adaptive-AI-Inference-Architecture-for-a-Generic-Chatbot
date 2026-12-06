@@ -44,6 +44,22 @@ def _fmt_profile(rows: list[dict]) -> str:
     return f"Your account: {r['full_name']}, member type {r['member_type']}, joined {r['joined_on']}."
 
 
+def _fmt_name(rows: list[dict]) -> str:
+    if not rows or not rows[0].get("full_name"):
+        return "I couldn't find your name on your profile."
+    return f"Your name is {rows[0]['full_name']}."
+
+
+def _fmt_email(rows: list[dict]) -> str:
+    if not rows or not rows[0].get("email"):
+        return "I couldn't find an email address on your profile."
+    return f"Your email address is {rows[0]['email']}."
+
+
+# A profile field is being looked up only when it ends the clause: "what is my name?", "my name and
+# email", "tell me my name please". Not "my name is Smit, ..." or "who am I supposed to contact?".
+_END = r"(?=\s*(?:[?.!,;:]|$|\b(?:and|please|on (?:file|record))\b))"
+
 DEFAULT_INTENTS: list[SQLIntent] = [
     SQLIntent(
         "event_registrations",
@@ -63,9 +79,25 @@ DEFAULT_INTENTS: list[SQLIntent] = [
     SQLIntent(
         "profile",
         (r"\bmy (account|profile) (details|info)\b", r"\bmy member(ship)? (type|status|details)\b",
-         r"\bwhen did i join\b"),
+         r"\bwhen did i join\b",
+         rf"\bmy (account|profile)( details| info(rmation)?)?{_END}",
+         rf"\bmy member(ship)? (plan|tier|level|category){_END}", rf"\bmy join(ing)? date{_END}"),
         "SELECT full_name, member_type, joined_on FROM users WHERE id = {p}",
         _fmt_profile,
+    ),
+    SQLIntent(
+        "profile_name",
+        (rf"\bmy (full |first |last )?name{_END}", rf"\bwho am i{_END}", rf"\bwhat am i called{_END}",
+         rf"\bmy\b[\w\s]{{0,30}}?\b(and|,) (my )?(full )?name{_END}"),  # "my email and name"
+        "SELECT full_name FROM users WHERE id = {p}",
+        _fmt_name,
+    ),
+    SQLIntent(
+        "profile_email",
+        (rf"\bmy e-?mail( address| id)?{_END}",
+         rf"\bmy\b[\w\s]{{0,30}}?\b(and|,) (my )?e-?mail( address| id)?{_END}"),  # "my name and email"
+        "SELECT email FROM users WHERE id = {p}",
+        _fmt_email,
     ),
 ]
 
