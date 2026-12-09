@@ -1,5 +1,9 @@
 // HTTP helpers. The user switcher and admin token become request headers.
 // (X-User-Id is a demo stand-in for a real login; see neuroroute/api/deps.py.)
+// Paths are sent to window.NEUROROUTE_API (config.js): empty when uvicorn serves the page itself,
+// the API's own address (https://api.yourdomain.com) when the page is hosted elsewhere, e.g. Vercel.
+const BASE = String(window.NEUROROUTE_API || "").replace(/\/+$/, "");
+const url = (path) => BASE + path;
 
 export function currentUser() {
   const [id, role] = (document.getElementById("user-select").value || "u1|member").split("|");
@@ -31,7 +35,7 @@ async function handle(res) {
 
 // POST and read a newline-delimited JSON stream, calling onEvent for each line as it arrives.
 async function stream(path, data, onEvent) {
-  const res = await fetch(path, { method: "POST", headers: headers(true), body: JSON.stringify(data ?? {}) });
+  const res = await fetch(url(path), { method: "POST", headers: headers(true), body: JSON.stringify(data ?? {}) });
   if (!res.ok || !res.body) return handle(res);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -50,8 +54,8 @@ async function stream(path, data, onEvent) {
 }
 
 export const api = {
-  get: (path) => fetch(path, { headers: headers() }).then(handle),
-  post: (path, data) => fetch(path, { method: "POST", headers: headers(true), body: JSON.stringify(data ?? {}) }).then(handle),
-  del: (path) => fetch(path, { method: "DELETE", headers: headers() }).then(handle),
+  get: (path) => fetch(url(path), { headers: headers() }).then(handle),
+  post: (path, data) => fetch(url(path), { method: "POST", headers: headers(true), body: JSON.stringify(data ?? {}) }).then(handle),
+  del: (path) => fetch(url(path), { method: "DELETE", headers: headers() }).then(handle),
   stream,
 };

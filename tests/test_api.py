@@ -144,3 +144,37 @@ class DefaultUserTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipIf(TestClient is None, NO_CLIENT)
+class CorsTests(unittest.TestCase):
+    """The page on Vercel calls the API on EC2, so the API must allow that origin (and only it)."""
+
+    def setUp(self):
+        from fastapi import FastAPI
+
+        from neuroroute.api.app import enable_cors
+
+        self.site = "https://app.example.com"
+        demo = FastAPI()
+        demo.get("/config")(lambda: {"ok": True})
+        enable_cors(demo, [self.site])
+        self.client = TestClient(demo)
+
+    def test_parse_origins(self):
+        from neuroroute.api.app import cors_origins
+
+        self.assertEqual(cors_origins(" https://a.com/, https://b.vercel.app ,,"), ["https://a.com", "https://b.vercel.app"])
+        self.assertEqual(cors_origins(None), [])
+
+    def test_allowed_origin_preflight_with_custom_headers(self):
+        r = self.client.options("/config", headers={
+            "Origin": self.site, "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-user-id,x-user-role,x-admin-token"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.headers["access-control-allow-origin"], self.site)
+        self.assertIn("X-Admin-Token", r.headers["access-control-allow-headers"])
+
+    def test_other_origin_gets_no_cors_header(self):
+        r = self.client.get("/config", headers={"Origin": "https://evil.example"})
+        self.assertNotIn("access-control-allow-origin", r.headers)

@@ -246,6 +246,10 @@ Runs Redis 8 (semantic cache and memory), Qdrant (vector database), PostgreSQL (
 
 PostgreSQL starts with the tables from `sql/schema.sql` but no demo users, so personal questions find no records until you add rows. (Offline mode has demo users built in.) For a database created before the trace and memory columns existed, run `sql/migrations/002_trace_and_memory.sql`.
 
+### 7. Deploy (AWS EC2 + Vercel + your domain)
+
+The API, Redis, Qdrant and PostgreSQL run on one EC2 server behind Caddy (automatic HTTPS); the page is a static site on Vercel. Step-by-step guide: [docs/DEPLOY.md](docs/DEPLOY.md). Files: `deploy/docker-compose.prod.yml`, `deploy/Caddyfile`, `neuroroute/frontend/vercel.json`.
+
 ### Settings
 
 All settings are environment variables; `.env.example` lists every one with a comment. The ones you are most likely to change:
