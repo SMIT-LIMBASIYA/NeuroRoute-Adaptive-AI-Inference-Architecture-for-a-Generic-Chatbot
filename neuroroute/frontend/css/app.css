@@ -1145,6 +1145,18 @@ table.data tr.expanded > td { background: var(--sunken); }
 .flow .box p { font-size: 13px; color: var(--text-2); margin-top: 4px; line-height: 1.55; }
 .flow .par { align-self: center; padding: 3px 9px; border-radius: 999px; border: 1px dashed var(--glass-border-2); font-size: 11px; font-weight: 600; color: var(--text-2); }
 
+/* Suggestions hidden with its button (wide screens): the chat takes the space and the
+   Suggestions button in the chat bar brings the column back. */
+@media (min-width: 1025px) {
+  #pane-chat.active[data-suggest-hidden] { grid-template-columns: minmax(0, 1fr); }
+  #pane-chat.active[data-suggest-hidden][data-inspector="open"] { grid-template-columns: minmax(0, 1fr) 384px; }
+  #pane-chat[data-suggest-hidden] .suggest { display: none; }
+  #pane-chat[data-suggest-hidden] #open-suggest { display: inline-flex !important; }
+}
+@media (min-width: 1025px) and (max-width: 1280px) {
+  #pane-chat.active[data-suggest-hidden][data-inspector="open"] { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1360px) {
   .mode-line { display: none; }
@@ -1190,12 +1202,14 @@ table.data tr.expanded > td { background: var(--sunken); }
   .page-sub { display: none; }
 }
 @media (max-width: 760px) {
+  /* Phone: one column, pages switch from a bottom bar, and every row holds only what that page needs. */
   .app { grid-template-columns: minmax(0, 1fr); }
   .rail {
     position: fixed;
     left: 8px;
     right: 8px;
-    bottom: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 30;
     flex-direction: row;
     padding: 4px;
     border: 1px solid var(--glass-border-2);
@@ -1203,29 +1217,88 @@ table.data tr.expanded > td { background: var(--sunken); }
     box-shadow: var(--shadow-lg);
   }
   .rail-brand { display: none; }
-  .rail-nav { flex-direction: row; padding: 0; gap: 2px; }
-  .tab { flex: 1; padding: 7px 2px 6px; font-size: 10px; }
+  .rail-nav { flex-direction: row; width: 100%; padding: 0; gap: 2px; }
+  .tab { flex: 1; min-width: 0; padding: 7px 2px 6px; font-size: 10px; }
+  .tab:hover:not(.active) { background: transparent; }
   .tab.active::before { display: none; }
-  .main { padding-bottom: 74px; }
-  .topbar { flex-wrap: wrap; gap: 8px 10px; padding: 10px 14px; min-height: 0; }
-  .top-controls { margin-left: 0; width: 100%; flex-wrap: wrap; }
+  .main { padding-bottom: 76px; }
+
+  /* Header: title and theme button on one row; below it the user switch (Chat) or the admin token
+     (Dashboard, Evaluation, Knowledge), full width. */
+  .topbar { position: relative; flex-wrap: wrap; gap: 10px; padding: 12px 14px 10px; min-height: 0; }
+  .page-heading { flex: 1; padding-right: 48px; }
+  .page-heading h1 { font-size: 19px; }
+  .theme-toggle { position: absolute; top: 8px; right: 12px; }
+  .top-controls { width: 100%; margin-left: 0; gap: 8px; }
+  .select-wrap { flex: 1; min-width: 0; }
+  .select-wrap select { width: 100%; }
   .admin-form { flex: 1; min-width: 0; }
-  .admin-form input { width: 100%; min-width: 60px; }
-  .convo-bar { padding: 10px 14px 2px; }
-  .session-chip .mem, .session-chip .sep { display: none; }
-  .messages { padding: 4px 14px 170px; }
-  .composer { left: 10px; right: 10px; bottom: 10px; }
+  .admin-form input { flex: 1; width: auto; min-width: 0; }
+  body:not([data-tab="chat"]) .top-controls .select-wrap,
+  body[data-tab="chat"] .admin-form,
+  body[data-tab="how"] .admin-form { display: none; }
+  body[data-tab="how"] .top-controls { display: contents; }
+  /* 16px text keeps phones from zooming in when a field is tapped. */
+  select, input, textarea, .composer textarea { font-size: 16px; }
+
+  /* Chat bar: one row of icon buttons (their text stays for screen readers). */
+  .convo-bar { flex-wrap: nowrap; gap: 6px; padding: 10px 14px 4px; }
+  .convo-bar .btn { width: 36px; height: 36px; padding: 0; gap: 0; justify-content: center; font-size: 0; flex: none; }
+  .convo-bar .btn svg.i { width: 18px; height: 18px; }
+  .session-chip { height: 36px; gap: 6px; min-width: 0; overflow: hidden; }
+  .session-chip > span:not(.mem):not(.sep) { display: none; }
+  .session-chip .sep { display: none; }
+  .session-chip .mem { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .session-chip code { display: none; }
+
+  /* Composer: one line with the send button inside on the right. */
+  .messages { padding: 4px 14px 104px; }
+  .composer { left: 10px; right: 10px; bottom: 10px; --radius: 20px; }
+  .composer:focus-within { transform: none; }
+  .composer textarea { min-height: 54px; padding: 15px 60px 15px 16px; border-radius: var(--radius); }
+  .composer-foot { position: absolute; right: 8px; bottom: 8px; padding: 0; gap: 6px; }
   .composer-hint { display: none; }
+  #char-count { position: absolute; right: 0; bottom: 46px; white-space: nowrap; }
+
+  /* Answers: the text, its sources, then one row with the route, the time and icon buttons.
+     Models, confidence, cost and the step strip stay in the Inspector (one tap). */
   .msg { gap: 10px; }
   .msg .avatar { display: none; }
   .msg.user .bubble { max-width: 88%; }
+  .msg-body { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 6px; }
+  .msg-body > * { flex: 1 1 100%; min-width: 0; }
+  .msg-body > .meta { flex: 0 1 auto; }
+  .msg-body > .actions { flex: 0 0 auto; margin-left: auto; margin-right: -6px; }
+  .route-strip, .meta .m-tier, .meta .m-conf, .meta .m-cost, .meta .m-esc { display: none; }
+  .act { font-size: 0; gap: 0; min-width: 34px; height: 34px; justify-content: center; }
+  .act svg.i { width: 17px; height: 17px; }
+  .actions .sep { display: none; }
+  .act-again { display: none; }
+  .cites-label { display: none; }
+
+  /* Empty chat: the question and four starters, nothing else. */
+  .empty-state { padding-top: 2vh; gap: 12px; }
+  .empty-state > p { display: none; }
+  .empty-state h3 { font-size: 22px; }
+  .empty-mark { width: 40px; height: 40px; }
   .starters { grid-template-columns: minmax(0, 1fr); }
-  .empty-state { padding-top: 4vh; }
-  .page { padding: 16px 14px 40px; }
+
+  /* Drawers cover the screen above the bottom bar. */
+  .inspector, .suggest { top: 8px; left: 8px; right: 8px; bottom: 8px; width: auto; z-index: 50; }
+
+  /* Other pages */
+  .page { padding: 14px 14px 40px; }
+  /* Form rows (Evaluation, Dashboard range): label on the left, the control fills the rest. */
+  .field-inline:has(select), .field-inline:has(input[type="text"]) {
+    display: grid;
+    grid-template-columns: 86px minmax(0, 1fr);
+    width: 100%;
+  }
+  .field-inline > select, .field-inline > input[type="text"] { width: 100%; min-width: 0; }
+  .tile .value { font-size: 22px; }
   .timeline { grid-template-columns: 18px 1fr 70px 60px; }
   .timeline .tl-cost { display: none; }
   .meter { grid-template-columns: 110px 1fr 52px; }
-  .inspector, .suggest { top: 8px; bottom: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -131,12 +131,12 @@ function metaRow(r, line) {
   const tiers = r.tier_path && r.tier_path.length ? r.tier_path.join(" → ") : "No model";
   return el("div", { class: "meta" },
     el("span", { class: "chip route", "data-line": line, text: r.cache_hit ? "Cache hit" : ROUTE_NAME[r.route] || r.route }),
-    el("span", { class: "chip", title: "Model tiers tried, in order" }, icon("cpu"), tiers),
+    el("span", { class: "chip m-tier", title: "Model tiers tried, in order" }, icon("cpu"), tiers),
     r.confidence === null || r.confidence === undefined ? null
-      : el("span", { class: "chip", title: "Confidence score (0 to 1)" }, icon("gauge"), `Confidence ${fmt.num(r.confidence)}`),
-    el("span", { class: "chip", title: "Total time" }, icon("clock"), fmt.ms(r.latency_ms)),
-    el("span", { class: "chip", title: "Cost of this answer" }, icon("coins"), fmt.usd(r.cost_usd)),
-    r.escalations ? el("span", { class: "chip", text: `${r.escalations} escalation${r.escalations > 1 ? "s" : ""}` }) : null);
+      : el("span", { class: "chip m-conf", title: "Confidence score (0 to 1)" }, icon("gauge"), `Confidence ${fmt.num(r.confidence)}`),
+    el("span", { class: "chip m-time", title: "Total time" }, icon("clock"), fmt.ms(r.latency_ms)),
+    el("span", { class: "chip m-cost", title: "Cost of this answer" }, icon("coins"), fmt.usd(r.cost_usd)),
+    r.escalations ? el("span", { class: "chip m-esc", text: `${r.escalations} escalation${r.escalations > 1 ? "s" : ""}` }) : null);
 }
 
 const WORST = ["blocked", "fail", "warn", "hit", "ok", "skip"];
@@ -177,13 +177,13 @@ function actions(r, entry) {
       setTimeout(() => { copy.replaceChildren(icon("copy")); copy.classList.remove("done"); }, 1600);
     } catch (_) { toast("The browser blocked copying. Select the text and press Ctrl+C."); }
   });
-  const again = el("button", { type: "button", class: "act", title: "Send this question again. A cached answer may come back.",
+  const again = el("button", { type: "button", class: "act act-again", title: "Send this question again. A cached answer may come back.", "aria-label": "Ask again",
     onclick: () => ask(entry.question) }, icon("refresh"), "Ask again");
   const up = el("button", { type: "button", class: "act", title: "Helpful", "aria-label": "Mark as helpful", "aria-pressed": "false" }, icon("thumbsUp"));
   const down = el("button", { type: "button", class: "act", title: "Not helpful", "aria-label": "Mark as not helpful", "aria-pressed": "false" }, icon("thumbsDown"));
   up.addEventListener("click", () => feedback(r.request_id, 1, up, down));
   down.addEventListener("click", () => feedback(r.request_id, -1, down, up));
-  const inspectBtn = el("button", { type: "button", class: "act", title: "Show sources, route and checks",
+  const inspectBtn = el("button", { type: "button", class: "act", title: "Show sources, route and checks", "aria-label": "Inspect this answer",
     onclick: () => inspect(entry, { open: true }) }, icon("panel"), "Inspect");
   return el("div", { class: "actions" }, copy, again, el("span", { class: "sep" }), up, down, el("span", { class: "sep" }), inspectBtn);
 }
@@ -293,6 +293,17 @@ async function newChat() {
 
 function closeDrawer() { delete $("pane-chat").dataset.suggest; }
 
+// Wide screens show suggestions as a column that can be hidden (remembered on this browser);
+// narrow screens open them as a drawer.
+const wide = () => window.matchMedia("(min-width: 1025px)").matches;
+function setSuggestHidden(hidden) {
+  if (hidden) $("pane-chat").dataset.suggestHidden = "1";
+  else delete $("pane-chat").dataset.suggestHidden;
+  localStorage.setItem("nr-suggest-hidden", hidden ? "1" : "0");
+}
+function hideSuggestions() { if (wide()) setSuggestHidden(true); else closeDrawer(); }
+function showSuggestions() { if (wide()) setSuggestHidden(false); else $("pane-chat").dataset.suggest = "open"; }
+
 export function initChat() {
   setSession(sessionStorage.getItem("nr-session") || newSessionId());
   composer = initComposer({ form: $("chat-form"), input: $("query-input"), counter: $("char-count") });
@@ -305,8 +316,9 @@ export function initChat() {
 
   $("chat-form").addEventListener("submit", (e) => { e.preventDefault(); ask($("query-input").value); });
   $("new-chat").addEventListener("click", newChat);
-  $("open-suggest").addEventListener("click", () => { $("pane-chat").dataset.suggest = "open"; });
-  document.querySelector('[data-close="suggest"]').addEventListener("click", closeDrawer);
+  $("open-suggest").addEventListener("click", showSuggestions);
+  document.querySelector('[data-close="suggest"]').addEventListener("click", hideSuggestions);
+  if (localStorage.getItem("nr-suggest-hidden") === "1") $("pane-chat").dataset.suggestHidden = "1";
   $("scrim").addEventListener("click", () => {
     closeDrawer();
     if ($("pane-chat").dataset.inspector === "open") document.querySelector('[data-close="inspector"]').click();

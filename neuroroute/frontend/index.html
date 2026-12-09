@@ -27,7 +27,7 @@
     // new page. Change V whenever anything in neuroroute/frontend changes. The import map sends the
     // modules' own imports ("./api.js") to the same versioned URLs.
     (function () {
-      var V = "20261209.1";
+      var V = "20261209.5";
       var modules = ["api", "charts", "chat", "composer", "dashboard", "eval", "flow", "format", "icons",
         "inspector", "knowledge", "main", "markdown", "theme", "trace"];
       var imports = {};
@@ -113,7 +113,7 @@
         <aside class="suggest glass" id="suggest" aria-label="Suggested questions">
           <div class="panel-head">
             <h2>Try a question</h2>
-            <button type="button" class="icon-btn only-narrow" data-close="suggest" aria-label="Close suggestions">
+            <button type="button" class="icon-btn" data-close="suggest" aria-label="Hide suggestions" title="Hide suggestions">
               <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></svg>
             </button>
           </div>

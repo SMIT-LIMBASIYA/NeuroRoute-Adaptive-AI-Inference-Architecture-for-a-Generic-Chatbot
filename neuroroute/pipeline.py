@@ -15,6 +15,7 @@ is timed by a ``Tracer``; the timeline is returned with the response and stored 
 from __future__ import annotations
 
 import json
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -57,6 +58,9 @@ from .steps.step6_verification.fallback import choose_fallback, fallback_message
 from .steps.step7_logging.logging_store import RequestLog, RequestLogStore
 
 RATE_LIMITED_MESSAGE = "You're sending messages very quickly. Please wait a minute and try again."
+
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -159,7 +163,10 @@ class NeuroRoute:
             log.budget_level = budget_level
             log.trace_json = json.dumps([{k: s[k] for k in ("step", "label", "status", "start_ms", "ms", "cost_usd")}
                                          for s in resp.trace])
-            self.log_store.record(log)
+            try:
+                self.log_store.record(log)
+            except Exception as exc:  # the log is for analytics; never fail the answer over it
+                logger.warning("request log not saved: %s", exc)
             self.budget.add(log.cost_usd)
             return resp
 
