@@ -37,6 +37,7 @@ def config() -> dict:
 def dashboard(days: int = Query(default=14, ge=1, le=365)) -> dict:
     data = pipeline.log_store.dashboard(days)
     data["budget"] = pipeline.budget.status()
+    data["storage"] = pipeline.components.get("logs", "sqlite")  # where request_logs live
     return data
 
 

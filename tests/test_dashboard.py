@@ -67,5 +67,49 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.nr.log_store.spent_since(time.time() + 60), 0)
 
 
+
+class DroppingConnection:
+    """A sqlite connection that acts like a PostgreSQL one whose server went away."""
+
+    def __init__(self, conn):
+        self.conn, self.closed = conn, False
+
+    def cursor(self):
+        if self.closed:
+            raise ConnectionError("the connection is closed")
+        return self.conn.cursor()
+
+    def commit(self):
+        self.conn.commit()
+
+
+class LogStorageTests(unittest.TestCase):
+    def test_reconnects_once_after_the_connection_drops(self):
+        import sqlite3
+
+        from neuroroute.steps.step7_logging.logging_store import RequestLogStore
+
+        shared = sqlite3.connect(":memory:", check_same_thread=False)
+        RequestLogStore(shared)  # creates the table
+        first = DroppingConnection(shared)
+        opened = []
+        store = RequestLogStore(first, create_table=False,
+                                reconnect=lambda: opened.append(1) or DroppingConnection(shared))
+        self.assertEqual(store.spent_since(0), 0)
+        first.closed = True
+        self.assertEqual(store.spent_since(0), 0)
+        self.assertEqual(opened, [1])
+
+    def test_answer_still_returned_when_the_log_cannot_be_saved(self):
+        nr = build_offline(Settings())
+        try:
+            def broken(_log):
+                raise ConnectionError("database is down")
+            nr.log_store.record = broken
+            self.assertTrue(ask(nr, ORIENTATION).answer)
+        finally:
+            nr.close()
+
+
 if __name__ == "__main__":
     unittest.main()

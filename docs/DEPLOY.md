@@ -116,8 +116,12 @@ POSTGRES_PASSWORD=...             # long random value: openssl rand -hex 24
 API_DOMAIN=api.yourdomain.com
 NEUROROUTE_CORS_ORIGINS=https://yourdomain.com,https://www.yourdomain.com,https://your-project.vercel.app
 NEUROROUTE_DAILY_BUDGET_USD=2     # caps the model tier once a day's spend passes the limit
+NEUROROUTE_SERVE_UI=0             # API only; the page is served by Vercel, not by this server
 # plus your model keys (OPENROUTER_API_KEY / ANTHROPIC_API_KEY / XAI_API_KEY) and NEUROROUTE_LLM if you use it
 ```
+
+The dashboard's request log is always kept in the Postgres container (the compose file sets
+`NEUROROUTE_LOGS=postgres`), so it is the same for every visitor and survives restarts and rebuilds.
 
 `REDIS_URL`, `QDRANT_URL` and `DATABASE_URL` can stay as they are: the compose file sets the right
 values for the containers. You fill in the real Vercel address in Part 3.

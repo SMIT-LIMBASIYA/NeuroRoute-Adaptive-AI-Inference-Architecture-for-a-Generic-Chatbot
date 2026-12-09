@@ -49,7 +49,8 @@ export async function loadDashboard() {
     body.replaceChildren(errorBox(adminError(err)));
     return;
   }
-  $("dash-note").textContent = `Updated ${new Date().toLocaleTimeString()}`;
+  const where = d.storage === "postgres" ? "All users, saved in PostgreSQL" : "All users, kept in server memory until restart";
+  $("dash-note").textContent = `Updated ${new Date().toLocaleTimeString()}. ${where}`;
   const t = d.totals;
   if (!t.requests) {
     body.replaceChildren(budgetCard(d.budget),

@@ -85,6 +85,18 @@ def build_offline(settings: Settings | None = None, load_sample_data: bool = Tru
     return pipeline
 
 
+def database_url() -> str:
+    return os.getenv("DATABASE_URL", "postgresql://neuroroute:neuroroute@localhost:5432/neuroroute")
+
+
+def postgres_log_store() -> RequestLogStore:
+    """request_logs in PostgreSQL (table from sql/schema.sql), on its own connection that reopens if it drops."""
+    import psycopg  # optional dependency
+
+    connect = lambda: psycopg.connect(database_url(), autocommit=True)  # noqa: E731
+    return RequestLogStore(connect(), paramstyle="format", create_table=False, reconnect=connect)
+
+
 def build_from_env(settings: Settings | None = None) -> NeuroRoute:
     if os.getenv("NEUROROUTE_MODE", "offline") != "live":
         return build_offline(settings or Settings.from_env())
@@ -123,18 +135,23 @@ def build_from_env(settings: Settings | None = None) -> NeuroRoute:
 
     if os.getenv("NEUROROUTE_DB") == "sqlite":
         db = create_demo_database()
-        sql_tool, log_store = SQLTool(db), RequestLogStore(db)
+        sql_tool = SQLTool(db)
         components["db"] = "sqlite"
+        # The demo users live in sqlite, but the request log (dashboard, budget) can still go to
+        # PostgreSQL so it is shared and survives restarts: NEUROROUTE_LOGS=postgres.
+        if os.getenv("NEUROROUTE_LOGS") == "postgres":
+            log_store, components["logs"] = postgres_log_store(), "postgres"
+        else:
+            log_store, components["logs"] = RequestLogStore(db), "sqlite"
     else:
         import psycopg  # optional dependency
 
-        primary_url = os.getenv("DATABASE_URL", "postgresql://neuroroute:neuroroute@localhost:5432/neuroroute")
-        primary = psycopg.connect(primary_url, autocommit=True)
+        primary = psycopg.connect(database_url(), autocommit=True)
         # Personal-data lookups read from the replica when one is configured (spike step 2).
         replica = psycopg.connect(os.environ["DATABASE_REPLICA_URL"], autocommit=True) if os.getenv("DATABASE_REPLICA_URL") else primary
         sql_tool = SQLTool(replica, paramstyle="format")
-        log_store = RequestLogStore(primary, paramstyle="format", create_table=False)
-        components["db"] = "postgres"
+        log_store = postgres_log_store()
+        components["db"] = components["logs"] = "postgres"
 
     llm_mode = os.getenv("NEUROROUTE_LLM", "real")
     components["llm"] = llm_mode

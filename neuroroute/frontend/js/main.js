@@ -47,6 +47,7 @@ let currentTab = "chat";
 function showTab(name) {
   if (!PAGES[name]) return;
   currentTab = name;
+  document.body.dataset.tab = name; // the phone header shows only the control this page uses
   document.querySelectorAll(".tab").forEach((t) => {
     const on = t.dataset.tab === name;
     t.classList.toggle("active", on);

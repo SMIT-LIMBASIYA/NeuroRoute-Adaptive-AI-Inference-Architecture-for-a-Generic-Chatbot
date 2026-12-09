@@ -10,7 +10,7 @@ import json
 import threading
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 SQLITE_DDL = """
 CREATE TABLE IF NOT EXISTS request_logs (
@@ -116,8 +116,12 @@ class RequestLog:
 
 
 class RequestLogStore:
-    def __init__(self, connection: Any, paramstyle: str = "qmark", create_table: bool = True) -> None:
+    def __init__(self, connection: Any, paramstyle: str = "qmark", create_table: bool = True,
+                 reconnect: Callable[[], Any] | None = None) -> None:
+        """``reconnect`` (PostgreSQL): opens a new connection; used once when a query fails because the
+        old one dropped (database restart, idle timeout), so logging carries on without an API restart."""
         self._conn = connection
+        self._reconnect = reconnect
         self._p = "?" if paramstyle == "qmark" else "%s"
         self._lock = threading.Lock()
         if create_table and paramstyle == "qmark":
@@ -128,16 +132,25 @@ class RequestLogStore:
                     self._conn.execute(f"ALTER TABLE request_logs ADD COLUMN {name} {ddl}")
             self._conn.commit()
 
+    def _run(self, sql: str, params: tuple) -> list[tuple]:
+        cur = self._conn.cursor()
+        try:
+            cur.execute(sql, params)
+            rows = cur.fetchall() if cur.description else []
+            self._conn.commit()
+            return rows
+        finally:
+            cur.close()
+
     def _execute(self, sql: str, params: tuple = ()) -> list[tuple]:
         with self._lock:
-            cur = self._conn.cursor()
             try:
-                cur.execute(sql, params)
-                rows = cur.fetchall() if cur.description else []
-                self._conn.commit()
-                return rows
-            finally:
-                cur.close()
+                return self._run(sql, params)
+            except Exception:
+                if self._reconnect is None or not getattr(self._conn, "closed", False):
+                    raise
+                self._conn = self._reconnect()
+                return self._run(sql, params)
 
     def record(self, log: RequestLog) -> None:
         data = asdict(log)

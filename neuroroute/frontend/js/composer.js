@@ -83,6 +83,14 @@ export function initComposer({ form, input, counter }) {
     counter.textContent = n > MAX_CHARS * 0.75 ? `${n} / ${MAX_CHARS}` : "";
     counter.classList.toggle("near", n > MAX_CHARS * 0.9);
   }
+  // Phones get a placeholder that fits on one line, and a "send" key on the keyboard.
+  const longHint = input.placeholder;
+  const phone = window.matchMedia("(max-width: 760px)");
+  const fitHint = () => { input.placeholder = phone.matches ? "Ask a question" : longHint; };
+  phone.addEventListener?.("change", fitHint);
+  fitHint();
+  input.setAttribute("enterkeyhint", "send");
+
   input.addEventListener("input", autosize);
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {

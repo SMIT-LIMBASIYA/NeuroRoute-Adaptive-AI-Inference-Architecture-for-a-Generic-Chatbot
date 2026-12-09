@@ -178,3 +178,40 @@ class CorsTests(unittest.TestCase):
     def test_other_origin_gets_no_cors_header(self):
         r = self.client.get("/config", headers={"Origin": "https://evil.example"})
         self.assertNotIn("access-control-allow-origin", r.headers)
+
+
+@unittest.skipIf(TestClient is None, NO_CLIENT)
+class ServeUiTests(unittest.TestCase):
+    """NEUROROUTE_SERVE_UI=0 turns the API server into API only (the page lives on Vercel)."""
+
+    def test_setting_values(self):
+        from neuroroute.api.app import serve_ui
+
+        for on in (None, "", "1", "true", "yes"):
+            self.assertTrue(serve_ui(on), on)
+        for off in ("0", "false", "No", " off "):
+            self.assertFalse(serve_ui(off), off)
+
+    def test_api_only_root_and_no_page_files(self):
+        from fastapi import FastAPI
+
+        from neuroroute.api.app import add_api_root
+
+        demo = FastAPI()
+        add_api_root(demo)
+        client = TestClient(demo)
+        r = client.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["service"], "NeuroRoute API")
+        self.assertEqual(client.get("/static/index.html").status_code, 404)
+
+    def test_ui_serves_page_and_files(self):
+        from fastapi import FastAPI
+
+        from neuroroute.api.app import add_ui
+
+        demo = FastAPI()
+        add_ui(demo)
+        client = TestClient(demo)
+        self.assertIn("text/html", client.get("/").headers["content-type"])
+        self.assertEqual(client.get("/static/config.js").status_code, 200)
