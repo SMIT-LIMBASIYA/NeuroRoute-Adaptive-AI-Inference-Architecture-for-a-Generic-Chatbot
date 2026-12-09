@@ -1,0 +1,13 @@
+# Caddy gets and renews the HTTPS certificate for API_DOMAIN by itself (Let's Encrypt).
+# DNS for API_DOMAIN must already point at this server, and ports 80 and 443 must be open.
+{$API_DOMAIN} {
+	reverse_proxy api:8000 {
+		# Pass each line of /chat/stream through at once, so the page shows the steps live.
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+}

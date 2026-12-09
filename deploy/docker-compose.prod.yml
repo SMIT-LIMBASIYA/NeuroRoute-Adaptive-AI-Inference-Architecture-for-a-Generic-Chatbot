@@ -1,0 +1,69 @@
+# Production stack for one EC2 server: Caddy (HTTPS) -> API -> Redis, Qdrant, PostgreSQL.
+# Only Caddy is reachable from the internet (ports 80 and 443). Run from the repository root:
+#   docker compose -f deploy/docker-compose.prod.yml --env-file .env up -d --build
+# Settings come from .env in the repository root (see .env.example, "Deployment").
+name: neuroroute
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env, e.g. api.yourdomain.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  api:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      redis: { condition: service_started }
+      qdrant: { condition: service_started }
+      postgres: { condition: service_healthy }
+    env_file: [../.env]
+    environment:
+      NEUROROUTE_MODE: live
+      REDIS_URL: redis://redis:6379/0
+      QDRANT_URL: http://qdrant:6333
+      DATABASE_URL: postgresql://neuroroute:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/neuroroute
+    expose: ["8000"]
+    volumes: [eval_data:/app/eval_results]  # Evaluation runs survive rebuilds
+
+  redis:
+    image: redis:8  # includes the query engine used by the vector cache (FT.CREATE / FT.SEARCH)
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis_data:/data]
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    restart: unless-stopped
+    volumes: [qdrant_data:/qdrant/storage]
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: neuroroute
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: neuroroute
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neuroroute -d neuroroute"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+volumes:
+  eval_data:
+  caddy_data:
+  caddy_config:
+  redis_data:
+  qdrant_data:
+  pg_data:

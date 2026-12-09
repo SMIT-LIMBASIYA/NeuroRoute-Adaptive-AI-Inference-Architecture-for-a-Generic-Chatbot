@@ -8,3 +8,4 @@ build/
 dist/
 .claude/
 eval_results/
+neuroroute/frontend/dist/
